@@ -1,4 +1,5 @@
 import { apiClient } from '../../../services/api';
+import { conBaseDeAplicacion } from '../../../services/appBasePath';
 import { ApiEndpoints, endpointConParametros } from '../../../services/apiEndpoints';
 import type {
   ExpedienteDigital,
@@ -88,7 +89,9 @@ export const cargarDocumento = async (
 };
 
 export const rutaArchivoDocumento = (idDocumento: number): string =>
-  endpointConParametros(ApiEndpoints.POSTULACIONES_DOCUMENTO_ARCHIVO, { idDocumento });
+  conBaseDeAplicacion(
+    endpointConParametros(ApiEndpoints.POSTULACIONES_DOCUMENTO_ARCHIVO, { idDocumento }),
+  );
 
 export const listarPostulacionesGestion = async (params: Record<string, string | number>) => {
   const respuesta = await apiClient.get<ListaPaginada<PostulacionGestion>>(
@@ -124,7 +127,9 @@ export const resolverHabilitacionPostulacion = async (idPostulacion: number) => 
 };
 
 export const rutaDocumentoAdministrativo = (idDocumento: number): string =>
-  endpointConParametros(ApiEndpoints.POSTULACION_DOCUMENTO_ADMIN, { idDocumento });
+  conBaseDeAplicacion(
+    endpointConParametros(ApiEndpoints.POSTULACION_DOCUMENTO_ADMIN, { idDocumento }),
+  );
 
 export const subsanarRequisito = async (
   idPostulacion: number,

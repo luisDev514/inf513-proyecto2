@@ -17,4 +17,14 @@ require __DIR__.'/../vendor/autoload.php';
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
+// Normalize only Apache rewrites that expose the internal /public/index.php suffix.
+// Conventional public document roots and the local PHP server use /index.php and remain unchanged.
+foreach (['SCRIPT_NAME', 'PHP_SELF'] as $key) {
+    $scriptPath = $_SERVER[$key] ?? null;
+
+    if (is_string($scriptPath) && str_contains($scriptPath, '/public/index.php')) {
+        $_SERVER[$key] = str_replace('/public/index.php', '/index.php', $scriptPath);
+    }
+}
+
 $app->handleRequest(Request::capture());

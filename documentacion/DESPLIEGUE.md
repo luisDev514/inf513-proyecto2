@@ -17,6 +17,14 @@ npm run build
 
 `npm ci` instala también las dependencias de desarrollo necesarias para Vite y Tailwind. El build escribe la SPA en `public/spa/` y sus recursos en `public/spa/assets/`.
 
+Para Tecnoweb, compilar con el prefijo público de la aplicación:
+
+```bash
+VITE_APP_BASE_PATH=/inf513/grupo09sc/proyecto2 npm run build
+```
+
+Ese valor configura el `basename` de React Router, antepone el prefijo al cliente Axios y a los enlaces de descarga, y publica los assets bajo `/inf513/grupo09sc/proyecto2/spa/`. Sin valor, localhost y las instalaciones convencionales mantienen sus rutas en `/`.
+
 Conservar el `.env` remoto existente. Verificar manualmente que mantenga `APP_ENV=production`, `APP_DEBUG=false`, el `APP_URL` HTTPS correcto, `DB_CONNECTION=pgsql` y las credenciales actuales de PostgreSQL. No pegar credenciales en comandos ni en Git. Para Sanctum, configurar `SANCTUM_STATEFUL_DOMAINS` con el host de la aplicación (sin esquema ni ruta) y `CORS_ALLOWED_ORIGINS` con su origen HTTPS exacto. Como frontend y API comparten origen, dejar `SESSION_DOMAIN` vacío para cookie host-only; establecer `SESSION_SECURE_COOKIE=true`, `SESSION_HTTP_ONLY=true` y `SESSION_SAME_SITE=lax`.
 
 Si `APP_KEY` está vacío en una instalación nueva, ejecutar `php artisan key:generate` una sola vez. No regenerar una clave existente.
@@ -46,7 +54,7 @@ Los documentos de expedientes usan el disco privado de Laravel (`storage/app/pri
 
 ## Servidor web y rutas SPA
 
-El `DocumentRoot`/`root` debe ser el directorio `public` de Laravel. `routes/web.php` entrega `public/spa/index.html` para rutas de React y excluye API, Sanctum, almacenamiento y archivos con extensión. El router React usa rutas del mismo origen. Mantener el fallback hacia `public/index.php` de Laravel, nunca reescribir `/api/*` directamente al HTML de React. Vite publica los assets bajo `/spa/`.
+La configuración convencional apunta el `DocumentRoot`/`root` al directorio `public` de Laravel. En Tecnoweb, donde se accede al checkout por un subdirectorio y se conserva la raíz del proyecto como document root, el `.htaccess` raíz reescribe hacia `public/`. En ambos casos `routes/web.php` entrega `public/spa/index.html` para rutas React y excluye API, Sanctum, almacenamiento y archivos con extensión. Mantener el fallback en Laravel, nunca reescribir `/api/*` directamente al HTML de React. Los assets usan `/spa/` en raíz o `/<VITE_APP_BASE_PATH>/spa/` con subdirectorio.
 
 ### Apache
 
@@ -61,6 +69,23 @@ DocumentRoot /var/www/sistema-auxiliaturas/public
 ```
 
 El `public/.htaccess` existente envía las rutas no correspondientes a archivos/directorios a `index.php`, preservando el manejo de API y del fallback SPA de Laravel.
+
+Para Tecnoweb, donde la raíz del checkout es el document root, el `.htaccess` de la raíz reescribe las solicitudes hacia `public/`. La normalización condicional en `public/index.php` solo ajusta `SCRIPT_NAME` y `PHP_SELF` si Apache les incluye `/public/index.php`; no altera localhost ni instalaciones cuyo document root ya es `public/`.
+
+### Actualizar Tecnoweb conservando correcciones manuales
+
+Respaldar fuera del checkout el `.htaccess` raíz manual y `public/index.php`. Luego retirar únicamente esas rutas del working tree con un stash limitado para que Git no sobrescriba el archivo no rastreado ni el PHP modificado localmente:
+
+```bash
+cd /ruta/actual/inf513/grupo09sc/proyecto2
+mkdir -p ../respaldo-tecnoweb
+cp -a .htaccess ../respaldo-tecnoweb/htaccess-raiz.manual
+cp -a public/index.php ../respaldo-tecnoweb/index.php.manual
+git stash push -u -m "respaldo Tecnoweb antes de actualizar" -- .htaccess public/index.php
+git pull --ff-only origin main
+```
+
+La revisión recibida ya incluye ambas correcciones. Comparar las copias con los archivos actualizados y conservar el respaldo externo hasta validar la SPA; no copiar encima las versiones manuales antiguas. El stash queda como respaldo adicional. Después ejecutar `VITE_APP_BASE_PATH=/inf513/grupo09sc/proyecto2 npm run build`. No reinicializar ni volver a sembrar la base preparada.
 
 ### Nginx + PHP-FPM
 

@@ -1,4 +1,5 @@
 import { apiClient } from '../../../services/api';
+import { conBaseDeAplicacion } from '../../../services/appBasePath';
 import { ApiEndpoints, endpointConParametros } from '../../../services/apiEndpoints';
 import type {
   AsignacionEvaluacion,
@@ -39,7 +40,7 @@ export const registrarMeritos = async (
 };
 
 export const urlFormularioMeritos = (idPostulacion: number): string =>
-  endpointConParametros(ApiEndpoints.MERITO_FORMULARIO, { idPostulacion });
+  conBaseDeAplicacion(endpointConParametros(ApiEndpoints.MERITO_FORMULARIO, { idPostulacion }));
 
 export const listarOfertasEvaluacion = async (): Promise<ListaEvaluaciones<OfertaEvaluacion>> =>
   (await apiClient.get<ListaEvaluaciones<OfertaEvaluacion>>(ApiEndpoints.EVALUACIONES_OFERTAS))

@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+    Options -MultiViews -Indexes
+    RewriteEngine On
+
+    # El repositorio no se publica directamente: todas las solicitudes pasan a public/.
+    # No aplica cuando Apache ya usa public/ como DocumentRoot.
+    RewriteRule ^public(/|$) - [L]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

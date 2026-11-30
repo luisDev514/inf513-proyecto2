@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDirectory = resolve(projectRoot, 'public/spa');
@@ -78,37 +78,56 @@ function spaDevFallback(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/spa/' : '/',
-  publicDir: false,
-  plugins: [react(), tailwindcss(), spaBuildOutput(), spaDevMarker(), spaDevFallback()],
-  server: {
-    host: '127.0.0.1',
-    port: 5173,
-    strictPort: true,
-    origin: 'http://127.0.0.1:5173',
-    cors: {
-      origin: ['http://localhost:8000', 'http://127.0.0.1:8000'],
-    },
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
-      '/login': { target: 'http://127.0.0.1:8000', changeOrigin: false },
-      '/logout': { target: 'http://127.0.0.1:8000', changeOrigin: false },
-      '/sanctum': { target: 'http://127.0.0.1:8000', changeOrigin: false },
-    },
-    fs: {
-      allow: [projectRoot],
-    },
-  },
-  build: {
-    outDir: outputDirectory,
-    emptyOutDir: true,
-    assetsDir: 'assets',
-    manifest: true,
-    rollupOptions: {
-      input: {
-        index: resolve(projectRoot, 'resources/spa/index.html'),
+function normalizeBasePath(value: string | undefined): string {
+  const segments = (value ?? '').trim().split('/').filter(Boolean);
+
+  if (
+    segments.some(
+      (segment) => segment === '.' || segment === '..' || !/^[A-Za-z0-9._~-]+$/.test(segment),
+    )
+  ) {
+    throw new Error('VITE_APP_BASE_PATH debe ser un prefijo de ruta válido.');
+  }
+
+  return segments.length ? `/${segments.join('/')}` : '';
+}
+
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, projectRoot, 'VITE_');
+  const appBasePath = normalizeBasePath(env.VITE_APP_BASE_PATH);
+
+  return {
+    base: command === 'build' ? `${appBasePath}/spa/` : '/',
+    publicDir: false,
+    plugins: [react(), tailwindcss(), spaBuildOutput(), spaDevMarker(), spaDevFallback()],
+    server: {
+      host: '127.0.0.1',
+      port: 5173,
+      strictPort: true,
+      origin: 'http://127.0.0.1:5173',
+      cors: {
+        origin: ['http://localhost:8000', 'http://127.0.0.1:8000'],
+      },
+      proxy: {
+        '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+        '/login': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+        '/logout': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+        '/sanctum': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      },
+      fs: {
+        allow: [projectRoot],
       },
     },
-  },
-}));
+    build: {
+      outDir: outputDirectory,
+      emptyOutDir: true,
+      assetsDir: 'assets',
+      manifest: true,
+      rollupOptions: {
+        input: {
+          index: resolve(projectRoot, 'resources/spa/index.html'),
+        },
+      },
+    },
+  };
+});

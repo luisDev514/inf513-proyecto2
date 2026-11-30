@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios';
+import { APP_BASE_PATH } from './appBasePath';
 import { ApiEndpoints } from './apiEndpoints';
 
 export type ValidationErrors = Record<string, string[]>;
@@ -28,8 +29,22 @@ export class ApiError extends Error {
   }
 }
 
+const baseApiConfigurada = String(import.meta.env.VITE_API_BASE_URL ?? '').trim();
+const esBaseApiAbsoluta = /^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(baseApiConfigurada);
+const rutaBaseApi = baseApiConfigurada
+  ? baseApiConfigurada.startsWith('/')
+    ? baseApiConfigurada
+    : `/${baseApiConfigurada}`
+  : '/';
+const yaIncluyePrefijo =
+  APP_BASE_PATH !== '' &&
+  (rutaBaseApi === APP_BASE_PATH || rutaBaseApi.startsWith(`${APP_BASE_PATH}/`));
+const baseUrlApi = esBaseApiAbsoluta
+  ? baseApiConfigurada
+  : `${yaIncluyePrefijo ? '' : APP_BASE_PATH}${rutaBaseApi}`;
+
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/',
+  baseURL: baseUrlApi,
   withCredentials: true,
   withXSRFToken: true,
   headers: {
