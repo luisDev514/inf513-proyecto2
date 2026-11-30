@@ -1,4 +1,5 @@
 # AGENTS.md
+
 # Sistema de Gestión de Auxiliares FICCT-UAGRM
 
 ## 1. Propósito del proyecto
@@ -768,3 +769,21 @@ Estas reglas complementan las convenciones de organización y nomenclatura anter
 - Mantener formularios separados de listados y páginas. Reutilizar el formulario en modos `create`, `view` y `edit` cuando esas operaciones estén respaldadas por el caso de uso y la API; no crear modos u operaciones sin soporte funcional.
 - Centralizar las rutas de API en el enum `ApiEndpoints` de `resources/js/services/apiEndpoints.ts`. Antes de añadir una ruta, ampliar ese enum; no escribir literales de endpoints en páginas, componentes o servicios, ni crear enums o centralizadores alternativos. Preservar el prefijo y la configuración de `apiClient` vigentes.
 - Mantener TypeScript estricto y tipos explícitos para las respuestas y los parámetros de los servicios. Evitar `any`, duplicación y fragmentación de componentes sencillos.
+
+### 27.1. Convenciones de listados, formularios y navegación
+
+- Mantener los listados y los formularios de creación/edición en páginas independientes.
+- Alinear el título a la izquierda y la acción principal a la derecha en una misma fila.
+- Usar el estilo compartido de tablas, tomando Usuarios como referencia, y paginar exclusivamente con `Pagination.tsx`.
+- Aplicar estilos compartidos existentes a botones y enlaces; no definir variantes visuales por módulo.
+- Controlar el ancho uniforme de los listados desde el layout, sin máximos locales distintos.
+- Mostrar etiquetas visibles en todos los campos de formulario.
+- Construir la navegación según los privilegios existentes y mostrar solo rutas implementadas.
+- Aplicar estas convenciones a todos los módulos futuros.
+
+## 28. Navegación administrativa y catálogos
+
+- Organizar la navegación autenticada en grupos; mostrar únicamente opciones autorizadas por los privilegios consultados al backend y mantener visible el grupo de la ruta activa.
+- Los módulos que requieren una convocatoria u oferta deben ofrecer una lista/selector de contexto; no repetir enlaces equivalentes ni crear destinos sin pantalla funcional.
+- La administración de roles consulta dinámicamente Funcionalidad, Acción, Privilegio y Rol_Privilegio. El backend impide delegar privilegios fuera del alcance autorizado del operador y modificar su propio rol.
+- Los catálogos deben usar exclusivamente entidades de V11 y privilegios propios del módulo. No agregar catálogos para entidades que el modelo no contempla ni eliminar datos referenciados.

@@ -11,6 +11,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(PostulanteRoleSeeder::class);
+        $this->call([
+            PostulanteRoleSeeder::class,
+            TipoDocumentoCu3Seeder::class,
+        ]);
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(DatosDemostracionSeeder::class);
+        }
     }
 }

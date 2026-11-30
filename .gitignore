@@ -23,6 +23,7 @@
 !/documentacion/
 /documentacion/*
 !/documentacion/ESTADO_Y_PENDIENTES.md
+!/documentacion/GUIA_DE_DEMOSTRACION.md
 /.composer-cache
 Homestead.json
 Homestead.yaml

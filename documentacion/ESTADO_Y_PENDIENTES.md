@@ -4,9 +4,10 @@ Este documento resume el avance conocido y las decisiones relevantes. `AGENTS.md
 
 ## 1. Estado de los casos de uso
 
-- **CU1 – Gestión de Usuarios: parcialmente implementado.** Incluye registro público de postulantes, autenticación por sesión, consulta de cuenta y operaciones administrativas. Las pruebas automatizadas actuales pasan; no se declara CU1 completamente cerrado sin revisar de nuevo su verificación integral.
-- **CU2 – Parametrización de Convocatorias: en desarrollo.** Hay gestión de convocatorias, ofertas, carreras y definición de requisitos por convocatoria. El catálogo general de turnos es un módulo transversal e independiente; no se atribuye su administración al mantenimiento de convocatorias. No se considera cerrado el ciclo de vida de convocatorias ni la verificación visual integral.
-- **CU3–CU8: pendientes.** No forman parte de la implementación actual, salvo dependencias ya descritas en modelos.
+- **CU1 – Gestión de Usuarios: parcialmente implementado.** Registro, autenticación, decisión de cuentas postulantes y gestión institucional están disponibles; falta recuperación de contraseña (R02) y validación integral con una persona docente/cuenta real.
+- **CU2 – Parametrización de Convocatorias: parcialmente implementado.** Hay creación/publicación de convocatorias, ofertas, carreras, requisitos y turnos; faltan edición de convocatoria y mantenimiento de Carrera_Materia y del catálogo AreaConocimiento, además de verificación integral con datos reales.
+- **CU3–CU8: implementación funcional disponible.** CU3–CU8 cuentan con pruebas Feature; queda pendiente verificación visual integral en navegador con datos y cuentas del entorno.
+
 
 ## 2. Funcionalidades implementadas
 
@@ -16,6 +17,7 @@ Este documento resume el avance conocido y las decisiones relevantes. `AGENTS.md
 - **Requisitos de convocatoria:** listado por convocatoria; alta, detalle y edición; definiciones reutilizables con copia de atributos en `Convocatoria_Requisito`; aplicación General, Cátedra o Sala de Cómputo; autorización por privilegios y bloqueo de cambios cuando la convocatoria está publicada. No se implementa eliminación ni verificación de requisitos.
 - **Carreras:** listado, registro y edición.
 - **Catálogo general de turnos:** listado paginado y filtrable, detalle, registro y edición de turnos todavía no asociados a ofertas. Se administra desde `/turnos`, de forma independiente de una convocatoria.
+- **CU3–CU8: implementación funcional disponible.** CU3–CU8 cuentan con pruebas Feature; queda pendiente verificación visual integral en navegador con datos y cuentas del entorno.
 - **Frontend:** SPA React/TypeScript modular, navegación con React Router, servicios Axios y endpoints centralizados en `ApiEndpoints`; formularios con React Hook Form y Zod.
 
 La persistencia y consulta visual satisfactoria de una convocatoria requieren una convocatoria existente. En la última revisión visual el listado estaba vacío; se comprobó el formulario y su validación, sin insertar datos de prueba.
@@ -128,7 +130,116 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 - R05 contempla la publicación y apertura como una operación explícita, separada del cierre por fecha, inicio de evaluación, publicación de resultados y finalización. El contexto del proyecto indica que publicar bloquea datos críticos y la configuración de ofertas y áreas.
 - Se implementó `POST /api/convocatorias/{convocatoria}/publicar`. La transición permitida es únicamente desde estado vacío a `Publicada`; una repetición o cualquier otro estado no vacío recibe HTTP 409. La escritura se ejecuta en transacción y bloquea la fila de convocatoria.
 - Condiciones comprobadas antes de publicar: al menos una oferta, una o más plazas por oferta, exactamente una especialización (Cátedra o Sala de Cómputo) por oferta, y ponderaciones de áreas de cada oferta de Sala de Cómputo que suman 100 %. Estas condiciones se apoyan en el modelo conceptual y en las validaciones existentes de ofertas. No se exige configurar requisitos ni fechas obligatorias porque las fuentes consultadas no establecen esas precondiciones.
-- La operación requiere el privilegio explícito `Convocatorias / Publicar`; Deny sigue prevaleciendo sobre Allow y la ausencia de Allow deniega. El catálogo institucional consultado no contenía la acción `Publicar`; no se agregó al catálogo, no se crearon roles ni se asignaron privilegios. Hasta que el catálogo y un rol autorizado se configuren por el procedimiento institucional, la operación responde 403.
+- La operación requiere el privilegio explícito `Convocatorias / Publicar`; Deny sigue prevaleciendo sobre Allow y la ausencia de Allow deniega. R05 respalda la acción, pero no define el rol institucional que debe ejecutarla. El comando local `local:preparar-acceso-pruebas` configura esta acción y su permiso Allow exclusivamente para el rol de pruebas visuales de desarrollo; no se agrega ningún privilegio a roles institucionales.
+- En la conexión de desarrollo PostgreSQL `auxiliares_desarrollo` se agregó la acción `Publicar` y un privilegio `Allow` para `Convocatorias / Publicar`, asociado únicamente al rol `Pruebas visuales local inicial` (una cuenta). La consulta posterior confirmó que el servicio de autorización concede esa operación a ese rol. No se modificaron otros roles.
+- Se creó el rol `Vice Decano` y se le asignó el mismo privilegio `Allow`, sin crear ni cambiar cuentas. Una comprobación de solo lectura confirmó la relación y el servicio de autorización efectivo para un usuario representativo no persistido. No hay todavía usuarios con ese rol.
+- La consulta de solo lectura en la misma base encontró 1 Persona, 0 Docentes y 1 Usuario; no hay una persona docente disponible para registrar una cuenta institucional de forma real. No se insertaron personas, docentes ni usuarios ficticios.
 - La pantalla de detalle presenta la acción solo si el backend informa el permiso y el estado es vacío; pide confirmación, muestra progreso y actualiza el estado tras éxito. El backend conserva la autoridad de autorización.
-- Se añadieron pruebas Feature de publicación exitosa, repetición, falta de oferta, privilegio ausente y precedencia Deny. La edición de ofertas después de publicar permanece cubierta por una prueba existente.
-- No se encontró `CU2_Gestion_Convocatorias.puml` en las ubicaciones revisadas. La implementación se contrastó con el documento consolidado y los modelos conceptuales/físicos disponibles V3/V11. No se realizaron escrituras en PostgreSQL ni pruebas visuales en navegador durante esta implementación.
+- Se añadieron pruebas Feature de publicación exitosa, repetición, falta de oferta, privilegio ausente y precedencia Deny; la autorización positiva HTTP utiliza el rol `Vice Decano` en el entorno aislado de pruebas. La edición de ofertas después de publicar permanece cubierta por una prueba existente.
+- No se encontró `CU2_Gestion_Convocatorias.puml` en las ubicaciones revisadas. La implementación se contrastó con el documento consolidado y los modelos conceptuales/físicos disponibles V3/V11. La configuración del privilegio local sí escribió en la base de desarrollo, como se documenta arriba; no se probaron operaciones de publicación sobre convocatorias reales ni se hizo prueba visual.
+- La identidad de las cuentas institucionales a las que se asignará el rol `Vice Decano` sigue pendiente. No se probó la publicación HTTP en PostgreSQL porque no existe una cuenta con ese rol ni convocatorias reales adecuadas. La autorización HTTP está verificada en Feature tests aislados. Para validar el formulario institucional con datos reales hace falta una Persona registrada como Docente y sin Usuario asociado.
+
+## 10. CU3 — ofertas, postulaciones y expediente digital
+
+- El listado de postulaciones solo devuelve registros de la persona autenticada. Las ofertas muestran únicamente convocatorias publicadas cuyo periodo de postulación está vigente, y se pueden consultar en detalle.
+- El registro impide repetir la misma oferta, requiere el formulario oficial de méritos, respeta el máximo de postulaciones configurado por convocatoria (por defecto 4) y serializa las altas por convocatoria. Los registros rechazados no cuentan contra el máximo; la unicidad física sigue impidiendo postular de nuevo a la misma oferta.
+- Al registrar cada postulación se crea una fila `Verificacion_Requisito` independiente para cada requisito General o aplicable a la modalidad. Las filas quedan pendientes; la revisión administrativa CU4 no se implementa aquí.
+- Los documentos se guardan en el disco privado `local`. `Documento_Postulacion` mantiene un archivo por postulante, convocatoria y tipo documental; reemplazar sustituye el archivo, y al comenzar la evaluación se bloquean cargas/reemplazos. La descarga comprueba pertenencia al postulante.
+- Los documentos se comparten por convocatoria y tipo; se enlazan a las verificaciones de cada postulación mediante `Verificacion_documento`. El tipo documental requerido para el formulario oficial se agrega con `TipoDocumentoCu3Seeder`; se aplica con `php artisan db:seed --class=TipoDocumentoCu3Seeder`. No se ejecutó el seeder ni se modificaron datos del entorno.
+- Los requisitos y documentos se consultan desde `/api/postulaciones/convocatorias/{id}/expediente`. El listado `/mis-postulaciones`, `/postulaciones/ofertas`, el detalle de oferta, expediente y carga de documentos son páginas independientes dentro del layout compartido.
+- `php artisan test --filter=PostulacionesCu3Test` cubre aislamiento, permisos, publicaciones/fechas, requisitos, límite, duplicados, mérito obligatorio, reutilización, reemplazo y descarga privada. No se ejecutaron migraciones ni se hizo comprobación visual.
+- El catálogo de tipos documentales adicionales debe contener los tipos que coincidan con `tipo_acreditacion` de los requisitos reales; no se inventaron tipos. La base de desarrollo no se consultó porque PsySH no pudo iniciar dentro del sandbox.
+
+### Organización de módulos y verificación pendiente
+
+- Las pantallas de Usuarios y Postulaciones siguen ahora la organización modular existente, con páginas, componentes, servicios, tipos e índices de exportación cuando corresponden.
+- La comprobación visual y funcional de `/mis-postulaciones` con una sesión postulante queda pendiente hasta que sea posible registrar cuentas de postulante y existan datos utilizables. No se han creado postulantes ni postulaciones ficticias.
+
+### Convenciones visuales de administración
+
+- El alta institucional de usuarios está en página independiente; los listados de Usuarios, Carreras, Convocatorias y Turnos comparten tabla y `Pagination.tsx`.
+- La navegación administrativa carga al usuario autenticado y muestra módulos conforme a los privilegios disponibles; su validación visual final queda pendiente.
+- Un estado nulo de convocatoria se presenta como «No publicada», coherente con la operación existente de publicación; no se agregan estados ni cambios de esquema.
+
+## 11. CU4 — revisión de requisitos y habilitación
+
+- Se añadieron endpoints administrativos de consulta paginada y filtrada, expediente individual, descarga de documentos vinculados, revisión independiente de requisitos y resolución de habilitación/rechazo. La autorización requiere `Postulaciones / Validar`; `Deny` continúa prevaleciendo mediante el gate existente.
+- Las decisiones se guardan en `Verificacion_Requisito`; la habilitación se registra en la postulación solo cuando todos los requisitos están cumplidos. Las postulaciones habilitadas quedan bloqueadas para revisión adicional. No se añadieron entidades ni columnas.
+- La subsanación valida propiedad, estado observado, tipo documental y plazo; sustituye el documento conforme a la regla sin versionado y mantiene la decisión individual. `AUXILIARIAS_SUBSANACION_HORAS` configura el plazo; el valor por defecto es 48 horas y el vencimiento se deriva de `fecha_verificacion`.
+- El postulante ve estado, observaciones y vencimiento en su expediente, y puede cargar la subsanación dentro del plazo. La navegación administrativa depende de `Postulaciones / Validar`.
+- El comando local de acceso incluye `Postulaciones / Listar` y `Postulaciones / Validar` para su rol de pruebas, y crea idempotentemente el tipo documental oficial de méritos. El comando no se ejecutó; no se alteraron datos del entorno.
+- El puntaje de méritos queda para CU5 conforme a R17. El modelo V11 no enumera valores del campo estado ni fija un plazo en la base; se usaron las transiciones CU4 de observación, cumplimiento, habilitación y rechazo y configuración técnica compatible con el esquema.
+- Verificación CU4/CU3, TypeScript, ESLint y Pint ejecutada al cierre; la compilación frontend no se ejecutó según la restricción vigente. La verificación visual con usuarios administrativos y postulantes reales sigue pendiente.
+
+## 12. CU5 — méritos, asignación y evaluaciones
+
+- Se implementó consulta y descarga autorizada del formulario oficial y registro del puntaje transcrito (0–40) para postulaciones habilitadas. El mismo puntaje se replica a las postulaciones de la persona dentro de la convocatoria y se copia al registrar postulaciones posteriores.
+- Se implementó asignación de titular y suplente por oferta en Cátedra y por `Area_Oferta` en Sala de Cómputo, con control de duplicados y validación de docentes existentes.
+- Los docentes autenticados consultan únicamente sus asignaciones y postulantes habilitados; pueden registrar una calificación 0–100 una sola vez para cada asignación autorizada. Se registra docente, usuario y fecha conforme a `Evaluacion`.
+- El servicio `CalcularPuntajeExamen` calcula Cátedra como nota × 0,60 y Sala como suma ponderada de áreas × 0,60; mientras falte una calificación o asignación de área devuelve pendiente sin grabar cero. `Postulacion.puntaje_examen` se actualiza al completar todas las unidades.
+- Las páginas CU5 están integradas al layout compartido mediante privilegios de `Meritos` y `Evaluaciones`; el comando local amplía esos permisos.
+- No se modifica `Auditoria_Calificacion`: la funcionalidad CU5 no permite modificar notas. La auditoría de modificaciones corresponde a CU7.
+- Verificación CU5: `EvaluacionesCu5Test` (5 pruebas, 22 aserciones) aprobada. Regresión CU3: `PostulacionesCu3Test` (11 pruebas, 72 aserciones) aprobada. `npm run typecheck`, `npm run lint` y Pint aprobados; no se ejecutó build.
+- Pendiente una comprobación visual/navegador con cuentas docentes y ofertas habilitadas. No se ejecutaron seeders ni se modificaron datos reales.
+
+## 13. CU6 — resultados, ranking y designaciones
+
+- Se implementó el cálculo del resultado final para postulaciones habilitadas, reutilizando el puntaje de examen ya ponderado por CU5 y sumando méritos (0–40). El cálculo se bloquea si hay méritos o evaluaciones pendientes; las postulaciones no habilitadas quedan excluidas.
+- Los cálculos se registran en `Ejecucion_Calculo_Resultados`. El ranking se consulta por oferta a partir de los resultados guardados, se ordena por puntaje descendente y asigna la misma posición en empates; no se persisten filas de ranking ni se resuelven empates automáticamente porque V11 y los requisitos no definen esa entidad ni ese criterio.
+- La publicación de resultados es explícita y única. La consulta del postulante devuelve solo sus resultados publicados.
+- Se implementaron designaciones manuales y consulta de plazas/designaciones con transacciones, control de capacidad y duplicados, postulación habilitada y permisos. Cátedra no admite turno; Sala de Cómputo exige un `Oferta_Turno` perteneciente a la oferta.
+- Se impide cambiar méritos o notas mediante CU5 tras publicar resultados. El comando local de preparación amplía privilegios para consultar, calcular, publicar y registrar designaciones.
+- El módulo React incorpora resultados/ranking, pendientes y empates, acciones de cálculo/publicación/finalización, designaciones y consulta propia; está integrado al layout con navegación por privilegios y paginación compartida.
+- Verificación: `ResultadosCu6Test` (4 pruebas, 27 aserciones), `EvaluacionesCu5Test` (5 pruebas, 22 aserciones), `PostulacionesCu3Test` (11 pruebas, 72 aserciones), `npm run typecheck`, `npm run lint` y Pint ejecutados. No se ejecutó `npm run build` ni se modificó el esquema.
+- Pendiente: verificación visual del flujo en navegador con datos y cuentas locales; la resolución de empates permanece manual y externa. No se ejecutó el comando de preparación ni se escribieron datos reales.
+
+## 14. CU7 — seguimiento del proceso y auditoría de calificaciones
+
+- Se incorporó seguimiento paginado por convocatoria con distribución de postulaciones por estado, avance de verificación de requisitos, méritos, evaluaciones, cálculo/publicación de resultados y disponibilidad de plazas. El detalle muestra avance y pendientes por oferta; los totales se derivan de las entidades existentes.
+- Se agregó consulta de auditorías de calificaciones paginada, filtrable por convocatoria y postulación, con detalle de valores anterior/nuevo, justificación, fecha y usuario responsable. La consulta está protegida por `Auditoria / Listar`; no se exponen operaciones ordinarias de edición o borrado para estas filas.
+- Se habilitó una única modificación justificada de una calificación existente, bajo `Evaluaciones / Modificar`, antes de publicar resultados. La transacción actualiza la nota y registra auditoría; se invalida el resultado final para requerir nuevo cálculo.
+- El menú lateral expone seguimiento y auditoría por privilegio. El comando local de preparación incorpora `Proceso / Listar`, `Auditoria / Listar` y `Evaluaciones / Modificar`.
+- Verificación: `GestionProcesoCu7Test` (4 pruebas, 17 aserciones), `ResultadosCu6Test` (4/27), `EvaluacionesCu5Test` (5/22), `PostulacionesCu3Test` (11/72), `npm run typecheck`, `npm run lint`, Prettier y Pint aprobados. No se ejecutó build ni se cambió el esquema.
+- Limitación V11: `Auditoria_Calificacion` solo referencia `Evaluacion`; el modelo no permite registrar en ella la transcripción inicial de méritos. La publicación solo conserva fecha en `Convocatoria`, sin actor ni bitácora asociada. No se generaron auditorías ficticias ni se añadieron columnas/entidades; ampliar esos registros requiere una decisión de modelo aprobada.
+- Pendiente: validación visual en navegador con una cuenta local que tenga privilegios de proceso/auditoría y registros de auditoría reales.
+- Se añadió reprogramación transaccional de evaluaciones programadas con motivo, fecha anterior/nueva y usuario en `Reprogramacion_Evaluacion`; requiere `Evaluaciones / Reprogramar` y bloquea procesos publicados/finalizados. Debe existir una fecha programada previa.
+
+## 15. CU8 — reportes y estadísticas
+
+- Se agregó `/api/reportes`, protegido por `Reportes / Listar`, con filtros por convocatoria, tipo de auxiliatura y oferta. Las cifras se derivan de los datos existentes; no se persisten agregados.
+- El reporte separa postulantes únicos de postulaciones y muestra ofertas, plazas, estados, habilitados/rechazados, evaluaciones registradas y pendientes, promedios/rangos solo de notas registradas, plazas cubiertas/vacantes, distribuciones por tipo, carrera, materia, laboratorio y turno, designaciones y rankings por oferta.
+- El ranking y los puntajes finales se ocultan hasta publicar resultados. La distribución usa conteos distintos para evitar duplicar ofertas/postulaciones por relaciones académicas; los filtros vacíos devuelven indicadores cero y tablas sin datos.
+- La interfaz `/reportes` incorpora selectores, indicadores, tablas, carga/error/sin datos y paginación compartida para ofertas detalladas. El menú y el comando local incluyen el privilegio `Reportes / Listar`.
+- Verificación: `ReportesCu8Test` (3 pruebas, 20 aserciones); `PostulacionesCu3Test` (11/72), `EvaluacionesCu5Test` (5/22), `ResultadosCu6Test` (4/27), `GestionProcesoCu7Test` (4/17), TypeScript, ESLint, Prettier y Pint aprobados. No se ejecutó build ni se modificó el esquema.
+- Pendiente: comprobación visual con cuentas/datos del entorno. La matriz CU8 deja formatos y métricas concretas abiertos; no se agregó exportación no especificada.
+
+## Cierre CU1–CU2 (30-11-2026)
+
+- CU1: recuperación y restablecimiento usando el broker nativo de Laravel con tokens en cache (60 min, limitación de solicitudes, uso único), endpoint sin enumeración de correos y páginas React enlazadas desde login. El registro público de postulantes y la creación institucional restringida a personas docentes existentes se conservan; se amplió cobertura de pruebas.
+- CU2: edición protegida de convocatorias en página independiente, bloqueada tras publicación/cancelación o postulaciones existentes; asociaciones paginadas Carrera–Materia con asociación repetible entre carreras; catálogo paginado de áreas con alta, consulta/edición y uso en las opciones de evaluación. No se ofrece borrado de áreas porque V11 no define desactivación y hay referencias restrictivas.
+- El helper local se mantiene idempotente y completa los privilegios exactos que declara; no crea equivalencias.
+- Pendiente: verificación visual con cuentas locales y configurar el transporte de correo para envío real. Suite CU1/CU2, suite completa y análisis frontend aún en ejecución/verificación al cierre de este cambio.
+- Cierre de verificación: `php artisan test --compact` aprobó 92 pruebas y 587 aserciones. También aprobaron TypeScript, ESLint sin warnings y Prettier; Pint aprobó los archivos PHP pertinentes. No se ejecutó `npm run build` por indicación.
+- Configuración de correo: para entrega real definir las variables estándar `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` y `MAIL_FROM_ADDRESS` en el entorno; el flujo usa el mailer existente.
+
+## Cobertura de navegación administrativa
+
+- Se reorganizó la navegación en grupos por responsabilidad y perfil, ocultando grupos sin opciones permitidas y conservando las opciones de postulante/evaluador.
+- Se enlazaron requisitos y ofertas mediante listas paginadas de convocatoria que proveen contexto antes de abrir sus pantallas existentes.
+- Se incorporaron la matriz dinámica de roles/privilegios y catálogos administrativos para materias, aulas, tipos de laboratorio, tipos documentales y requisitos. La matriz restringe delegación de privilegios y cambios al propio rol; las ediciones de catálogos con referencias existentes se bloquean.
+- La entidad “Laboratorio” independiente no existe en V11; se muestra únicamente Tipo de laboratorio. Se actualizó el mecanismo local de preparación para otorgar privilegios del rol administrador de demostración sin tocar otros roles.
+- Pruebas específicas CU1/CU2: 40 pruebas y 271 aserciones aprobadas. La suite completa, pruebas frontales y build se ejecutarán a continuación.
+- Verificación final de cobertura: `php artisan test --compact` aprobó 94 pruebas y 600 aserciones; las pruebas CU1/CU2 de rol, autorización, catálogo y asociación aprobaron previamente (40/271). `npm run typecheck`, `npm run lint`, Prettier de frontend y Pint aprobaron.
+- `npm run build` pasó al ejecutarse fuera del sandbox después de que la ejecución sandbox devolviera `spawn EPERM`. Vite reportó warnings de anotaciones `@__PURE__` en dependencias Zod y un bundle JS >500 kB; no impidieron el build.
+
+## Preparación integral de demostración local (30-11-2026)
+
+- `DatabaseSeeder` ejecuta `DatosDemostracionSeeder` únicamente con `APP_ENV=local` o `testing`; el seeder valida también el entorno, usa claves/correos reservados `DEMO-*` y no borra datos existentes.
+- Ejecutado dos veces en PostgreSQL local `auxiliares_desarrollo`; cantidades estables: 7 cuentas demo, 1 docente, 3 postulantes, 3 convocatorias demo, 4 ofertas, 7 postulaciones, 6 documentos ficticios, 4 evaluaciones, 3 auditorías y 1 designación.
+- Se verificó por el Gate `privilege` que las cuentas admin demo, decano, vicedecano, evaluador y postulante acceden a sus privilegios previstos; no se cambió el rol de la cuenta administrativa previa ni de usuarios ajenos.
+- Las fechas se derivan de `now()` para tener oferta abierta y plazo de subsanación vigente. La convocatoria histórica publicada incluye empate, designación y plazas vacantes; la oferta abierta de Sala de Cómputo mantiene calificación pendiente.
+- No se ejecutaron migraciones. No hay pruebas automatizadas específicas del seeder; se verificó su ejecución repetida, conteos, relaciones y autorización efectiva. `git diff --check` aprobó.
+
+### Entregables académicos pendientes
+
+La documentación disponible contiene requisitos consolidados, modelos conceptual y físico, y artefactos SQL. No se encontraron en `documentacion/` una memoria/informe académico final, manuales de usuario/administración ni diagramas de interacción por caso de uso; su exigencia y formato deben contrastarse con la rúbrica académica vigente. No son necesarios para ejecutar la aplicación.
