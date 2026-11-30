@@ -1,1 +1,19 @@
 @import 'tailwindcss';
+
+@layer components {
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-800 dark:text-slate-100;
+  }
+
+  .field-input {
+    @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-sm text-rose-700 dark:text-rose-300;
+  }
+
+  .primary-button {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-5 font-medium text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}

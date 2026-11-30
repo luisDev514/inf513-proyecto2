@@ -1,0 +1,40 @@
+export const enum ApiEndpoints {
+  TOKEN_CSRF = '/sanctum/csrf-cookie',
+  REGISTRO_POSTULANTE = '/api/register',
+  INICIAR_SESION = '/login',
+  CERRAR_SESION = '/logout',
+  USUARIO_AUTENTICADO = '/api/user',
+  USUARIOS = '/api/usuarios',
+  USUARIOS_PERMISOS = '/api/usuarios/permisos',
+  USUARIOS_PERSONAS_DISPONIBLES = '/api/usuarios/personas-docentes-disponibles',
+  USUARIOS_ROLES_DISPONIBLES = '/api/usuarios/roles-disponibles',
+  USUARIOS_INSTITUCIONALES = '/api/usuarios/institucionales',
+  USUARIO = '/api/usuarios/:id',
+  USUARIO_DECISION_POSTULANTE = '/api/usuarios/:id/decision-postulante',
+  CONVOCATORIAS = '/api/convocatorias',
+  CONVOCATORIAS_PERMISOS = '/api/convocatorias/permisos',
+  CONVOCATORIA = '/api/convocatorias/:id',
+  PUBLICAR_CONVOCATORIA = '/api/convocatorias/:idConvocatoria/publicar',
+  CONVOCATORIA_REQUISITOS = '/api/convocatorias/:idConvocatoria/requisitos',
+  CONVOCATORIA_REQUISITOS_PERMISOS = '/api/convocatorias/:idConvocatoria/requisitos/permisos',
+  CONVOCATORIA_REQUISITO = '/api/convocatorias/:idConvocatoria/requisitos/:idRequisito',
+  CONVOCATORIA_OFERTAS = '/api/convocatorias/:idConvocatoria/ofertas',
+  CONVOCATORIA_OFERTAS_PERMISOS = '/api/convocatorias/:idConvocatoria/ofertas/permisos',
+  CONVOCATORIA_OFERTAS_OPCIONES = '/api/convocatorias/:idConvocatoria/ofertas/opciones',
+  CONVOCATORIA_OFERTA = '/api/convocatorias/:idConvocatoria/ofertas/:idOferta',
+  CARRERAS = '/api/carreras',
+  CARRERAS_PERMISOS = '/api/carreras/permisos',
+  CARRERA = '/api/carreras/:id',
+  TURNOS = '/api/turnos',
+  TURNOS_PERMISOS = '/api/turnos/permisos',
+  TURNO = '/api/turnos/:idTurno',
+}
+
+export const endpointConParametros = (
+  endpoint: ApiEndpoints,
+  parametros: Record<string, string | number>,
+): string =>
+  Object.entries(parametros).reduce<string>(
+    (ruta, [nombre, valor]) => ruta.replace(`:${nombre}`, encodeURIComponent(String(valor))),
+    endpoint,
+  );

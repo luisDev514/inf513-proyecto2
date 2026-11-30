@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Services\AutorizacionRolPrivilegio;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::define(
+            'privilege',
+            fn (User $user, string $functionality, string $action): bool => app(
+                AutorizacionRolPrivilegio::class,
+            )->permite($user, $functionality, $action),
+        );
     }
 }

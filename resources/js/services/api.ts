@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios';
+import { ApiEndpoints } from './apiEndpoints';
 
 export type ValidationErrors = Record<string, string[]>;
 
@@ -38,7 +39,7 @@ export const apiClient = axios.create({
 });
 
 export async function initializeCsrf(): Promise<void> {
-  await apiClient.get('/sanctum/csrf-cookie');
+  await apiClient.get(ApiEndpoints.TOKEN_CSRF);
 }
 
 apiClient.interceptors.request.use((config) => {

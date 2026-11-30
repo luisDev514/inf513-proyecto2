@@ -34,13 +34,24 @@ npm run build
 
 ## PostgreSQL
 
-`.env.example` configura PostgreSQL como conexión predeterminada. Cree una base vacía y configure
-`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` en `.env` usando las credenciales
-locales de su entorno. No se incluyen credenciales en el repositorio.
+Configure `.env` con una base PostgreSQL vac?a y credenciales con permiso para crear tablas,
+restricciones e identidades. La migraci?n Laravel crea el esquema completo desde cero; no importe
+el DDL de EA12 ni prepare tablas manualmente.
 
-No se incluyen migraciones en esta fase. Las migraciones se incorporarán después de revisar el
-modelo físico aprobado V7. El driver de PostgreSQL de PHP (`pdo_pgsql`) debe estar habilitado para
-que Laravel abra conexiones; el proyecto no modifica la instalación de PHP del desarrollador.
+```powershell
+php artisan migrate
+php artisan db:seed
+```
+
+`DatabaseSeeder` agrega el rol fijo `Postulante`, requerido por el registro de CU1. No crea roles
+institucionales, usuarios ni privilegios. Para revertir el lote de esquema:
+
+```powershell
+php artisan migrate:rollback --step=1
+```
+
+El rollback elimina las tablas creadas por esa migraci?n. Ejec?telo ?nicamente en una base de
+desarrollo o en una operaci?n de mantenimiento aprobada; no borre datos que deban conservarse.
 
 ## Ejecución
 
@@ -56,8 +67,14 @@ Para trabajar con recarga en caliente, inicie Vite en otra terminal:
 npm run dev
 ```
 
-Abra `http://127.0.0.1:8000`. Laravel sirve la SPA desde la raíz y Vite entrega los módulos durante
-el desarrollo. Para servir la compilación, detenga Vite y ejecute `npm run build`; Laravel usará
+Abra `http://127.0.0.1:5173`. Vite entrega la SPA en la raíz y en las rutas de React; reenvía
+`/api`, `/login`, `/logout` y `/sanctum` a Laravel en el puerto 8000. El navegador envía Axios al
+mismo origen de la SPA y no realiza llamadas API cruzadas. Sanctum reconoce ambos puertos como
+dominios stateful; las cookies de sesión son host-only y pueden compartirse entre esos puertos.
+`CORS_ALLOWED_ORIGINS` enumera los orígenes locales permitidos, sin comodines, para las respuestas
+que requieran CORS. El flujo obtiene `/sanctum/csrf-cookie` antes de iniciar o cerrar sesión.
+
+Para servir la compilación, detenga Vite y ejecute `npm run build`; Laravel usará
 `public/spa/index.html` y los recursos de `public/spa/assets/`.
 
 ## API y autenticación
@@ -70,9 +87,35 @@ el desarrollo. Para servir la compilación, detenga Vite y ejecute `npm run buil
 - Sanctum usa el guard `web`, middleware stateful y cookies de sesión `HttpOnly`. En desarrollo las
   cookies usan `SameSite=Lax`; en producción HTTPS se debe definir `SESSION_SECURE_COOKIE=true`.
 
-No se agrega una ruta de inicio de sesión ni una tabla de tokens en esta etapa. El endpoint de login
-se implementará junto con CU1 y el modelo aprobado de usuarios; la autenticación SPA de Sanctum usa
-sesiones y cookies, no tokens Bearer.
+- `POST /api/register` crea la solicitud de cuenta del postulante en estado `Pendiente`, sin aceptar
+  el rol ni el estado desde el navegador.
+- `POST /login` y `POST /logout` administran la sesión Sanctum con guard `web`; las cuentas solo
+  pueden iniciar sesión cuando están en estado `Habilitado`.
+- `GET /api/user` está protegido con `auth:sanctum` y responde 401 sin sesión.
+- Vite reenvía `/api`, `/login`, `/logout` y `/sanctum` a Laravel durante el desarrollo.
+- `GET /sanctum/csrf-cookie` prepara la cookie CSRF antes del inicio y cierre de sesión.
+- El cliente Axios central está en `resources/js/services/api.ts`; envía cookies y XSRF y normaliza
+  errores 401, 403, 419, 422 y 500.
+- Las cookies de sesión son `HttpOnly`, usan `SameSite=Lax` por defecto y se marcan `Secure` en
+  producción.
+
+### Acceso local de pruebas
+
+Para preparar un usuario ya existente para verificar las pantallas administrativas, ejecute el
+comando siguiente en un entorno `APP_ENV=local`:
+
+```powershell
+php artisan local:preparar-acceso-pruebas correo-del-usuario@ejemplo.test
+```
+
+El comando muestra los cambios previstos y pide confirmación antes de aplicarlos. Crea o reutiliza
+un rol local exclusivo para esa cuenta y asigna privilegios Allow necesarios para CU1 y los flujos
+actuales de CU2. No cambia contraseñas ni estado de cuenta, no modifica roles de otras cuentas y
+rechaza cuentas que no estén Habilitadas. No se ejecuta fuera de `APP_ENV=local`.
+
+La validación, habilitación o descarte de solicitudes y el registro administrativo de usuarios
+institucionales permanecen pendientes: las fuentes no determinan el perfil autorizado. Tampoco se
+implementa recuperación de contraseña porque el procedimiento no está definido.
 
 ## Compilación, pruebas y calidad
 
