@@ -33,6 +33,16 @@ interface PermisoCatalogo {
   editar: boolean;
 }
 type PermisosCatalogos = Record<string, PermisoCatalogo>;
+type TemaIluminacion = 'day' | 'night';
+type EstiloVisual = 'classic' | 'adults' | 'children';
+
+const leerTemaInicial = (): TemaIluminacion =>
+  document.documentElement.dataset.theme === 'night' ? 'night' : 'day';
+
+const leerEstiloInicial = (): EstiloVisual => {
+  const estilo = document.documentElement.dataset.palette;
+  return estilo === 'adults' || estilo === 'children' ? estilo : 'classic';
+};
 
 const NavegacionModulos = () => {
   const navigate = useNavigate();
@@ -40,6 +50,8 @@ const NavegacionModulos = () => {
   const [usuario, setUsuario] = useState<AuthUser | null>(null);
   const [grupos, setGrupos] = useState<GrupoNavegacion[]>([]);
   const [cargandoUsuario, setCargandoUsuario] = useState(true);
+  const [tema, setTema] = useState<TemaIluminacion>(leerTemaInicial);
+  const [estilo, setEstilo] = useState<EstiloVisual>(leerEstiloInicial);
 
   useEffect(() => {
     let activo = true;
@@ -229,25 +241,98 @@ const NavegacionModulos = () => {
     await logout();
     navigate('/login', { replace: true });
   };
+
+  const cambiarTema = (nuevoTema: TemaIluminacion): void => {
+    document.documentElement.dataset.theme = nuevoTema;
+    setTema(nuevoTema);
+    try {
+      localStorage.setItem('auxiliatorias-theme', nuevoTema);
+    } catch {
+      // La preferencia sigue activa durante esta sesión aunque el navegador bloquee el almacenamiento.
+    }
+  };
+
+  const cambiarEstilo = (nuevoEstilo: EstiloVisual): void => {
+    document.documentElement.dataset.palette = nuevoEstilo;
+    setEstilo(nuevoEstilo);
+    try {
+      localStorage.setItem('auxiliatorias-palette', nuevoEstilo);
+    } catch {
+      // La preferencia sigue activa durante esta sesión aunque el navegador bloquee el almacenamiento.
+    }
+  };
+
   return (
     <div className="min-h-screen bg-surface-page text-content-primary">
       <header className="border-b border-line-default bg-surface-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
           <p className="font-semibold">Sistema de Gestión de Auxiliares</p>
-          {usuario && (
-            <div className="flex items-center gap-4 text-sm">
-              <span>
-                {usuario.persona.nombres} {usuario.persona.apellidos} · {usuario.rol}
-              </span>
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            <div className="flex items-center gap-2" aria-label="Modo de iluminación">
               <button
-                className="secondary-button"
-                onClick={() => void cerrarSesion()}
+                aria-label="Modo día"
+                aria-pressed={tema === 'day'}
+                className={`secondary-button min-h-10 px-3 ${tema === 'day' ? 'ring-2 ring-action' : ''}`}
+                onClick={() => cambiarTema('day')}
+                title="Modo día"
                 type="button"
               >
-                Cerrar sesión
+                <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
+                  <path
+                    d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeWidth="1.8"
+                  />
+                </svg>
+              </button>
+              <button
+                aria-label="Modo noche"
+                aria-pressed={tema === 'night'}
+                className={`secondary-button min-h-10 px-3 ${tema === 'night' ? 'ring-2 ring-action' : ''}`}
+                onClick={() => cambiarTema('night')}
+                title="Modo noche"
+                type="button"
+              >
+                <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <path
+                    d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z"
+                    stroke="currentColor"
+                    strokeLinejoin="round"
+                    strokeWidth="1.8"
+                  />
+                </svg>
               </button>
             </div>
-          )}
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-secondary">Estilo</span>
+              <select
+                aria-label="Estilo visual"
+                className="field-input min-h-10 w-auto py-1"
+                onChange={(event) => cambiarEstilo(event.target.value as EstiloVisual)}
+                value={estilo}
+              >
+                <option value="classic">Clásico</option>
+                <option value="adults">Adultos</option>
+                <option value="children">Niños</option>
+              </select>
+            </label>
+            {usuario && (
+              <div className="flex items-center gap-4 text-sm">
+                <span>
+                  {usuario.persona.nombres} {usuario.persona.apellidos} · {usuario.rol}
+                </span>
+                <button
+                  className="secondary-button"
+                  onClick={() => void cerrarSesion()}
+                  type="button"
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row">
