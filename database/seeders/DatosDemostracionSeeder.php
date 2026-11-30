@@ -106,6 +106,7 @@ class DatosDemostracionSeeder extends Seeder
             $activeLab = $this->offer($active['id_convocatoria'], null, $labType['id_tipo_laboratorio'], 1);
             $reviewOffer = $this->offer($review['id_convocatoria'], $subject['id_materia'], null, 2);
             $pastOffer = $this->offer($past['id_convocatoria'], $subject['id_materia'], null, 2);
+            $pastDesignationOffer = $this->offer($past['id_convocatoria'], $subject['id_materia'], null, 1);
             $areaOffer = $this->row('Area_Oferta', ['id_oferta' => $activeLab['id_oferta'], 'id_area_conocimiento' => $area['id_area_conocimiento']], ['ponderacion' => 100]);
             $schedule = $this->row('Horario', ['hora_inicio' => '08:00:00', 'hora_fin' => '10:00:00'], []);
             $turn = $this->row('Turno', ['id_horario' => $schedule['id_horario'], 'id_aula' => $classroom['id_aula']], []);
@@ -114,6 +115,7 @@ class DatosDemostracionSeeder extends Seeder
             $labAssign = $this->assignment($activeLab['id_oferta'], $areaOffer['id_area_oferta'], $teacher['persona']);
             $reviewAssign = $this->assignment($reviewOffer['id_oferta'], null, $teacher['persona']);
             $pastAssign = $this->assignment($pastOffer['id_oferta'], null, $teacher['persona']);
+            $pastDesignationAssign = $this->assignment($pastDesignationOffer['id_oferta'], null, $teacher['persona']);
 
             $this->document($applicant['persona'], $active['id_convocatoria'], $documentType['id_tipo_documento'], 'Expediente de méritos ficticio');
             $this->document($applicant['persona'], $review['id_convocatoria'], $documentType['id_tipo_documento'], 'Formulario de méritos revisión');
@@ -143,12 +145,17 @@ class DatosDemostracionSeeder extends Seeder
                 $this->verification($post, $pastRequirement, 'Cumplido', $now->copy()->subYear()->subDays(12), $admin['user'], $identity);
                 $this->evaluation($post, $pastAssign['id_asignacion_evaluador'], $teacher['persona'], $teacher['user'], 75);
             }
+            $designatedPost = $this->application($applicant3['persona'], $pastDesignationOffer['id_oferta'], 'Habilitado', $now->copy()->subYear(), 25, 73);
+            $pastApps[] = $designatedPost;
+            $this->verification($designatedPost, $pastRequirement, 'Cumplido', $now->copy()->subYear()->subDays(12), $admin['user'], null);
+            $this->evaluation($designatedPost, $pastDesignationAssign['id_asignacion_evaluador'], $teacher['persona'], $teacher['user'], 80);
             $this->evaluation($activeChairApp, $chairAssign['id_asignacion_evaluador'], $teacher['persona'], $teacher['user'], 80);
             // Sala de Cómputo has an assigned evaluator but its applicant's exam remains pending.
             DB::table('Postulacion')->where('id_postulacion', $activeChairApp['id_postulacion'])->update(['puntaje_examen' => 48, 'puntaje_final' => 78]);
             DB::table('Postulacion')->where('id_postulacion', $pastApps[0]['id_postulacion'])->update(['puntaje_examen' => 45, 'puntaje_final' => 75]);
             DB::table('Postulacion')->where('id_postulacion', $pastApps[1]['id_postulacion'])->update(['puntaje_examen' => 45, 'puntaje_final' => 75]);
             DB::table('Postulacion')->where('id_postulacion', $pastApps[2]['id_postulacion'])->update(['puntaje_examen' => 45, 'puntaje_final' => 70]);
+            DB::table('Postulacion')->where('id_postulacion', $pastApps[3]['id_postulacion'])->update(['puntaje_examen' => 48, 'puntaje_final' => 73]);
             $execution = $this->row('Ejecucion_Calculo_Resultados', ['id_convocatoria' => $past['id_convocatoria'], 'id_usuario' => $admin['user'], 'estado' => 'Completado'], ['fecha_ejecucion' => $past['fecha_publicacion_resultados']]);
             foreach ($pastApps as $post) {
                 $evaluation = DB::table('Evaluacion')->where('id_postulacion', $post['id_postulacion'])->first();
@@ -159,7 +166,7 @@ class DatosDemostracionSeeder extends Seeder
                     ]);
                 }
             }
-            $this->row('Designacion', ['id_postulacion' => $pastApps[0]['id_postulacion']], [
+            $this->row('Designacion', ['id_postulacion' => $pastApps[3]['id_postulacion']], [
                 'id_oferta_turno' => null, 'fecha_inicio' => $now->copy()->subYear()->toDateString(), 'fecha_fin' => $now->copy()->subYear()->addMonths(6)->toDateString(),
                 'eliminado' => false, 'id_usuario_designacion' => $admin['user'],
             ]);

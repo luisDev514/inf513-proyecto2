@@ -235,7 +235,7 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 ## Preparación integral de demostración local (30-11-2026)
 
 - `DatabaseSeeder` ejecuta `DatosDemostracionSeeder` únicamente con `APP_ENV=local` o `testing`; el seeder valida también el entorno, usa claves/correos reservados `DEMO-*` y no borra datos existentes.
-- Ejecutado dos veces en PostgreSQL local `auxiliares_desarrollo`; cantidades estables: 7 cuentas demo, 1 docente, 3 postulantes, 3 convocatorias demo, 4 ofertas, 7 postulaciones, 6 documentos ficticios, 4 evaluaciones, 3 auditorías y 1 designación.
+- Seeder ejecutado dos veces en PostgreSQL local; conteos estables: 7 cuentas demo, 1 docente, 3 postulantes, 3 convocatorias demo, 5 ofertas, 8 postulaciones, 13 documentos ficticios, 5 evaluaciones, 4 auditorias y 1 designacion.
 - Se verificó por el Gate `privilege` que las cuentas admin demo, decano, vicedecano, evaluador y postulante acceden a sus privilegios previstos; no se cambió el rol de la cuenta administrativa previa ni de usuarios ajenos.
 - Las fechas se derivan de `now()` para tener oferta abierta y plazo de subsanación vigente. La convocatoria histórica publicada incluye empate, designación y plazas vacantes; la oferta abierta de Sala de Cómputo mantiene calificación pendiente.
 - No se ejecutaron migraciones. No hay pruebas automatizadas específicas del seeder; se verificó su ejecución repetida, conteos, relaciones y autorización efectiva. `git diff --check` aprobó.
