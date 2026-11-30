@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Convocatoria extends Model
 {
@@ -23,4 +24,14 @@ class Convocatoria extends Model
         'fecha_finalizacion',
         'max_postulaciones',
     ];
+
+    public function requisitos(): HasMany
+    {
+        return $this->hasMany(ConvocatoriaRequisito::class, 'id_convocatoria', 'id_convocatoria');
+    }
+
+    public function documentosPostulacion(): HasMany
+    {
+        return $this->hasMany(DocumentoPostulacion::class, 'id_convocatoria', 'id_convocatoria');
+    }
 }

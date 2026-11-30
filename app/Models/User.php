@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
     use Notifiable;
+    use CanResetPassword;
 
     protected $table = 'Usuario';
 
@@ -39,6 +41,16 @@ class User extends Authenticatable
     public function getAuthPasswordName(): string
     {
         return 'password_hash';
+    }
+
+    public function getEmailForPasswordReset(): string
+    {
+        return (string) $this->correo_acceso;
+    }
+
+    public function routeNotificationForMail($notification = null): string
+    {
+        return (string) $this->correo_acceso;
     }
 
     public function persona(): BelongsTo

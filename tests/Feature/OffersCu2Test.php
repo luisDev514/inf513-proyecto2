@@ -23,6 +23,7 @@ class OffersCu2Test extends TestCase
             'Rol_Privilegio', 'Privilegio', 'Accion', 'Funcionalidad', 'Asignacion_Evaluador',
             'Area_Oferta', 'Oferta_Sala_Computo', 'Oferta_Catedra', 'Oferta_auxiliatura',
             'Area_conocimiento', 'Tipo_Laboratorio', 'Materia', 'Convocatoria', 'Usuario', 'Rol', 'Persona',
+            'Postulacion', 'Carrera_materia', 'Carrera', 'Aula', 'Tipo_Documento', 'Requisito',
         ] as $tabla) {
             Schema::dropIfExists($tabla);
         }
@@ -117,6 +118,65 @@ class OffersCu2Test extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('areas');
         $this->assertDatabaseCount('Oferta_auxiliatura', 0);
         $this->assertDatabaseCount('Area_Oferta', 0);
+    }
+
+    public function test_area_catalog_can_list_create_edit_and_feed_offer_options(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Listar', 'Consultar', 'Registrar', 'Editar']);
+        foreach (['Listar', 'Consultar', 'Registrar', 'Editar'] as $accion) {
+            $this->otorgar($usuario, $accion, 'Allow', 'AreasConocimiento');
+        }
+        $this->actingAs($usuario, 'web')->postJson('/api/areas-conocimiento', ['nombre' => 'Ciberseguridad'])
+            ->assertCreated()->assertJsonPath('data.nombre', 'Ciberseguridad');
+        $id = DB::table('Area_conocimiento')->where('nombre', 'Ciberseguridad')->value('id_area_conocimiento');
+        $this->getJson('/api/areas-conocimiento')->assertOk()->assertJsonPath('data.0.nombre', 'Ciberseguridad');
+        $this->putJson("/api/areas-conocimiento/{$id}", ['nombre' => 'Seguridad informática'])
+            ->assertOk()->assertJsonPath('data.nombre', 'Seguridad informática');
+        $convocatoria = $this->crearConvocatoria();
+        $this->getJson("/api/convocatorias/{$convocatoria}/ofertas/opciones")
+            ->assertOk()->assertJsonPath('data.areas_conocimiento.0.nombre', 'Seguridad informática');
+    }
+
+    public function test_carrera_materia_association_is_idempotent_and_shared_between_careers(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Listar']);
+        $this->otorgar($usuario, 'Listar', 'Allow', 'Carreras');
+        $this->otorgar($usuario, 'Editar', 'Allow', 'Carreras');
+        $carrera1 = DB::table('Carrera')->insertGetId(['nombre' => 'Informática'], 'id_carrera');
+        $carrera2 = DB::table('Carrera')->insertGetId(['nombre' => 'Sistemas'], 'id_carrera');
+        $materia = DB::table('Materia')->insertGetId(['codigo' => 'INF101', 'nombre' => 'Programación'], 'id_materia');
+        $url = "/api/carreras/{$carrera1}/materias";
+        $this->actingAs($usuario, 'web')->postJson($url, ['id_materia' => $materia])->assertOk();
+        $this->postJson($url, ['id_materia' => $materia])->assertOk();
+        $this->assertDatabaseCount('Carrera_materia', 1);
+        $this->postJson("/api/carreras/{$carrera2}/materias", ['id_materia' => $materia])->assertOk();
+        $this->assertDatabaseCount('Carrera_materia', 2);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.codigo', 'INF101');
+    }
+
+    public function test_convocation_edit_requires_privilege_and_blocks_published_records(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Editar']);
+        $id = $this->crearConvocatoria();
+        $payload = ['numero' => 2, 'gestion' => 2027, 'max_postulaciones' => 3];
+        $this->actingAs($usuario, 'web')->putJson("/api/convocatorias/{$id}", $payload)
+            ->assertOk()->assertJsonPath('data.numero', 2);
+        DB::table('Convocatoria')->where('id_convocatoria', $id)->update(['estado' => 'Publicada']);
+        $this->putJson("/api/convocatorias/{$id}", $payload)->assertStatus(409);
+    }
+
+    public function test_admin_catalog_requires_module_privilege_and_supports_create_list_edit(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos([]);
+        $this->actingAs($usuario, 'web')->getJson('/api/catalogos/materias')->assertForbidden();
+        $this->otorgar($usuario, 'Listar', 'Allow', 'Materias');
+        $this->otorgar($usuario, 'Registrar', 'Allow', 'Materias');
+        $this->otorgar($usuario, 'Editar', 'Allow', 'Materias');
+        $registro = $this->postJson('/api/catalogos/materias', ['codigo' => 'MAT-1', 'nombre' => 'Algebra'])
+            ->assertCreated()->json('data');
+        $this->getJson('/api/catalogos/materias')->assertOk()->assertJsonPath('data.0.nombre', 'Algebra');
+        $this->putJson('/api/catalogos/materias/'.$registro['id_materia'], ['codigo' => 'MAT-1', 'nombre' => 'Algebra lineal'])
+            ->assertOk()->assertJsonPath('data.nombre', 'Algebra lineal');
     }
 
     public function test_catedra_rechaza_areas_y_vacantes_fuera_de_rango(): void
@@ -232,7 +292,10 @@ class OffersCu2Test extends TestCase
 
     public function test_publica_convocatoria_con_ofertas_validas_y_rechaza_republicacion(): void
     {
-        $usuario = $this->crearUsuarioConPermisos(['Registrar', 'Editar', 'Publicar']);
+        $usuario = $this->crearUsuarioConPermisos(
+            ['Registrar', 'Editar', 'Publicar'],
+            'Vice Decano',
+        );
         $convocatoria = $this->crearConvocatoria();
         $materia = DB::table('Materia')->insertGetId(['nombre' => 'Materia válida'], 'id_materia');
         $this->actingAs($usuario, 'web')->postJson("/api/convocatorias/{$convocatoria}/ofertas", [
@@ -342,10 +405,10 @@ class OffersCu2Test extends TestCase
         $this->assertDatabaseHas('Area_Oferta', ['id_area_oferta' => $idAreaOferta, 'ponderacion' => '50.00']);
     }
 
-    private function crearUsuarioConPermisos(array $acciones): User
+    private function crearUsuarioConPermisos(array $acciones, string $nombreRol = 'Configurador'): User
     {
         $persona = DB::table('Persona')->insertGetId(['nombres' => 'Usuario', 'apellidos' => 'Prueba'], 'id_persona');
-        $rol = DB::table('Rol')->insertGetId(['nombre' => 'Configurador', 'descripcion' => 'Rol de prueba'], 'id_rol');
+        $rol = DB::table('Rol')->insertGetId(['nombre' => $nombreRol, 'descripcion' => 'Rol de prueba'], 'id_rol');
         $usuario = User::query()->create([
             'id_persona' => $persona,
             'id_rol' => $rol,
@@ -362,11 +425,11 @@ class OffersCu2Test extends TestCase
         return $usuario;
     }
 
-    private function otorgar(User $usuario, string $accion, string $efecto): void
+    private function otorgar(User $usuario, string $accion, string $efecto, string $nombreFuncionalidad = 'Convocatorias'): void
     {
-        $funcionalidad = DB::table('Funcionalidad')->where('nombre', 'Convocatorias')->value('id_funcionalidad');
+        $funcionalidad = DB::table('Funcionalidad')->where('nombre', $nombreFuncionalidad)->value('id_funcionalidad');
         $funcionalidad ??= DB::table('Funcionalidad')->insertGetId([
-            'nombre' => 'Convocatorias', 'descripcion' => 'Gestión de convocatorias',
+            'nombre' => $nombreFuncionalidad, 'descripcion' => $nombreFuncionalidad,
         ], 'id_funcionalidad');
         $idAccion = DB::table('Accion')->where('nombre', $accion)->value('id_accion');
         $idAccion ??= DB::table('Accion')->insertGetId([
@@ -428,6 +491,15 @@ class OffersCu2Test extends TestCase
             $tabla->string('estado', 30)->nullable();
             $tabla->smallInteger('max_postulaciones')->nullable();
         });
+        Schema::create('Carrera', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_carrera');
+            $tabla->string('nombre', 120)->unique();
+        });
+        Schema::create('Carrera_materia', function (Blueprint $tabla): void {
+            $tabla->unsignedBigInteger('id_carrera');
+            $tabla->unsignedBigInteger('id_materia');
+            $tabla->primary(['id_carrera', 'id_materia']);
+        });
         Schema::create('Materia', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_materia');
             $tabla->string('codigo', 30)->nullable()->unique();
@@ -441,11 +513,31 @@ class OffersCu2Test extends TestCase
             $tabla->bigIncrements('id_area_conocimiento');
             $tabla->string('nombre', 150)->nullable();
         });
+        Schema::create('Aula', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_aula');
+            $tabla->string('nombre', 100)->nullable();
+        });
+        Schema::create('Tipo_Documento', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_tipo_documento');
+            $tabla->string('nombre', 150)->nullable();
+            $tabla->string('descripcion', 255)->nullable();
+        });
+        Schema::create('Requisito', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_requisito');
+            $tabla->string('nombre', 160)->nullable();
+            $tabla->text('descripcion')->nullable();
+            $tabla->string('tipo_aplicacion', 30)->nullable();
+            $tabla->string('tipo_acreditacion', 40)->nullable();
+        });
         Schema::create('Oferta_auxiliatura', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_oferta');
             $tabla->unsignedBigInteger('id_convocatoria')->nullable();
             $tabla->smallInteger('cantidad_plazas')->nullable();
             $tabla->foreign('id_convocatoria')->references('id_convocatoria')->on('Convocatoria');
+        });
+        Schema::create('Postulacion', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_postulacion');
+            $tabla->unsignedBigInteger('id_oferta')->nullable();
         });
         Schema::create('Oferta_Catedra', function (Blueprint $tabla): void {
             $tabla->unsignedBigInteger('id_oferta')->primary();

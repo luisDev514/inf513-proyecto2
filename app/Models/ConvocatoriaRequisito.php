@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ConvocatoriaRequisito extends Model
 {
@@ -20,4 +21,13 @@ class ConvocatoriaRequisito extends Model
         'tipo_aplicacion',
         'tipo_acreditacion',
     ];
+
+    public function verificaciones(): HasMany
+    {
+        return $this->hasMany(
+            VerificacionRequisito::class,
+            'id_convocatoria_requisito',
+            'id_convocatoria_requisito',
+        );
+    }
 }

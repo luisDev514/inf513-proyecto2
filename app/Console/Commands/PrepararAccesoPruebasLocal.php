@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Persona;
 use App\Models\User;
+use Database\Seeders\TipoDocumentoCu3Seeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -30,18 +31,64 @@ class PrepararAccesoPruebasLocal extends Command
             'Listar' => 'Listar convocatorias.',
             'Consultar' => 'Consultar convocatorias.',
             'Registrar' => 'Registrar convocatorias.',
+            'Editar' => 'Editar convocatorias y áreas de conocimiento.',
+            'Publicar' => 'Publicar y abrir convocatorias.',
         ],
         'Carreras' => [
             'Listar' => 'Listar carreras.',
             'Registrar' => 'Registrar carreras.',
             'Editar' => 'Editar carreras.',
         ],
+        'Roles' => [
+            'Listar' => 'Consultar roles y su matriz de privilegios.',
+            'Editar' => 'Administrar privilegios de roles sin autoescalamiento.',
+        ],
+        'Materias' => ['Listar' => 'Consultar materias.', 'Registrar' => 'Registrar materias.', 'Editar' => 'Editar materias sin referencias.'],
+        'Aulas' => ['Listar' => 'Consultar aulas.', 'Registrar' => 'Registrar aulas.', 'Editar' => 'Editar aulas sin turnos asociados.'],
+        'TiposLaboratorio' => ['Listar' => 'Consultar tipos de laboratorio.', 'Registrar' => 'Registrar tipos de laboratorio.', 'Editar' => 'Editar tipos sin ofertas asociadas.'],
+        'TiposDocumentales' => ['Listar' => 'Consultar tipos documentales.', 'Registrar' => 'Registrar tipos documentales.', 'Editar' => 'Editar tipos no utilizados.'],
+        'Requisitos' => ['Listar' => 'Consultar el catálogo de requisitos.', 'Registrar' => 'Registrar requisitos.', 'Editar' => 'Editar requisitos no utilizados.'],
+        'AreasConocimiento' => ['Listar' => 'Consultar áreas de conocimiento.', 'Registrar' => 'Registrar áreas.', 'Editar' => 'Editar áreas.'],
+        'Postulaciones' => [
+            'Listar' => 'Consultar postulaciones y expedientes.',
+            'Registrar' => 'Registrar postulaciones y cargar documentos.',
+            'Validar' => 'Revisar requisitos y resolver habilitación.',
+        ],
+        'Meritos' => [
+            'Listar' => 'Consultar formularios y puntuaciones de méritos.',
+            'Registrar' => 'Registrar puntuaciones de méritos.',
+        ],
+        'Evaluaciones' => [
+            'Listar' => 'Consultar asignaciones y evaluaciones.',
+            'Asignar' => 'Asignar docentes evaluadores.',
+            'Registrar' => 'Registrar calificaciones de examen.',
+            'Modificar' => 'Modificar una calificación con justificación.',
+            'Reprogramar' => 'Reprogramar evaluaciones con motivo registrado.',
+        ],
+        'Resultados' => [
+            'Listar' => 'Consultar resultados y rankings.',
+            'Calcular' => 'Calcular resultados finales.',
+            'Publicar' => 'Publicar resultados de convocatoria.',
+        ],
+        'Designaciones' => [
+            'Listar' => 'Consultar designaciones.',
+            'Registrar' => 'Asignar plazas y finalizar procesos.',
+        ],
+        'Proceso' => [
+            'Listar' => 'Consultar el avance del proceso por convocatoria.',
+        ],
+        'Auditoria' => [
+            'Listar' => 'Consultar auditorías de calificaciones.',
+        ],
+        'Reportes' => [
+            'Listar' => 'Consultar reportes y estadísticas del proceso.',
+        ],
     ];
 
     public function handle(): int
     {
-        if (! app()->environment('local')) {
-            $this->error('Este comando solo puede ejecutarse cuando APP_ENV=local.');
+        if (! app()->environment(['local', 'testing'])) {
+            $this->error('Este comando solo puede ejecutarse cuando APP_ENV=local o testing.');
 
             return CommandResult::FAILURE;
         }
@@ -272,6 +319,11 @@ class PrepararAccesoPruebasLocal extends Command
                 }
             }
 
+            if (DB::getSchemaBuilder()->hasTable('Tipo_Documento')
+                && ! DB::table('Tipo_Documento')->where('nombre', 'Formulario oficial de méritos')->exists()) {
+                $plan[] = ['Crear', 'Tipo documental del formulario oficial de méritos (reutilizable).'];
+            }
+
             if ($plan === []) {
                 $this->info('La cuenta ya tiene preparada su configuración local; no hay cambios pendientes.');
 
@@ -368,6 +420,10 @@ class PrepararAccesoPruebasLocal extends Command
                     }
                 }
 
+                if (DB::getSchemaBuilder()->hasTable('Tipo_Documento')) {
+                    app(TipoDocumentoCu3Seeder::class)->run();
+                }
+
                 if ((int) $usuario->id_rol !== (int) $idRol) {
                     $usuario->forceFill(['id_rol' => $idRol])->save();
                 }
@@ -404,7 +460,13 @@ class PrepararAccesoPruebasLocal extends Command
         ] as $catalogo) {
             $faltantes = array_values(array_diff($catalogo['necesarios'], array_keys($catalogo['existentes'])));
 
-            if ($faltantes !== [] && DB::table($catalogo['tabla'])->exists()) {
+            if ($catalogo['tabla'] === 'Accion') {
+                $faltantes = array_values(array_diff($faltantes, ['Publicar', 'Validar', 'Asignar', 'Calcular']));
+            } else {
+                $faltantes = array_values(array_diff($faltantes, ['Meritos', 'Evaluaciones', 'Resultados', 'Designaciones']));
+            }
+
+            if (array_diff($faltantes, $catalogo['necesarios']) !== [] && DB::table($catalogo['tabla'])->exists()) {
                 $this->error('El catálogo '.$catalogo['tabla'].' está parcialmente configurado; faltan: '.implode(', ', $faltantes).'. No se inventarán equivalencias.');
 
                 return null;

@@ -6,10 +6,14 @@ use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\AutorizacionRolPrivilegio;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -97,6 +101,76 @@ class UsersCu1Test extends TestCase
 
         $this->assertDatabaseCount('Usuario', 1);
         $this->assertDatabaseCount('Persona', 1);
+    }
+
+    public function test_password_recovery_hides_unknown_accounts_and_consumes_reset_token_once(): void
+    {
+        config(['cache.default' => 'array']);
+        Notification::fake();
+        $usuario = $this->crearUsuarioAdministradorDePrueba();
+        $desconocido = $this->postJson('/api/forgot-password', ['correo_acceso' => 'ausente@example.test']);
+        $conocido = $this->postJson('/api/forgot-password', ['correo_acceso' => $usuario->correo_acceso]);
+        $desconocido->assertOk();
+        $conocido->assertOk()->assertExactJson($desconocido->json());
+        $token = null;
+        Notification::assertSentTo($usuario, ResetPassword::class, function (ResetPassword $notification) use (&$token): bool {
+            $token = $notification->token;
+
+            return true;
+        });
+
+        $datos = [
+            'correo_acceso' => $usuario->correo_acceso,
+            'token' => $token,
+            'password' => 'NuevaClaveSegura123',
+            'password_confirmation' => 'NuevaClaveSegura123',
+        ];
+        $this->postJson('/api/reset-password', $datos)->assertOk();
+        $this->assertTrue(Hash::check('NuevaClaveSegura123', $usuario->fresh()->password_hash));
+        $this->postJson('/api/reset-password', $datos)->assertUnprocessable();
+    }
+
+    public function test_password_reset_token_expires_after_configured_interval(): void
+    {
+        config(['cache.default' => 'array']);
+        $usuario = $this->crearUsuarioAdministradorDePrueba();
+        $token = Password::broker('users')->createToken($usuario);
+        Carbon::setTestNow(now()->addMinutes((int) config('auth.passwords.users.expire') + 1));
+
+        try {
+            $this->postJson('/api/reset-password', [
+                'correo_acceso' => $usuario->correo_acceso,
+                'token' => $token,
+                'password' => 'NuevaClaveSegura123',
+                'password_confirmation' => 'NuevaClaveSegura123',
+            ])->assertUnprocessable();
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_roles_privileges_matrix_is_authorized_and_prevents_escalation(): void
+    {
+        $actor = $this->crearUsuarioAdministradorDePrueba();
+        $destino = Rol::query()->create(['nombre' => 'Operador', 'descripcion' => 'Rol administrado.']);
+        $this->otorgarPrivilegio($actor, 'Listar', 'Allow', 'Roles');
+        $this->otorgarPrivilegio($actor, 'Editar', 'Allow', 'Roles');
+        $this->otorgarPrivilegio($actor, 'Listar', 'Allow', 'Usuarios');
+        $grantable = DB::table('Privilegio as p')->join('Funcionalidad as f', 'f.id_funcionalidad', '=', 'p.id_funcionalidad')
+            ->join('Accion as a', 'a.id_accion', '=', 'p.id_accion')->where('f.nombre', 'Usuarios')->where('a.nombre', 'Listar')->where('p.efecto', 'Allow')->value('p.id_privilegio');
+        $noDelegable = DB::table('Privilegio')->insertGetId([
+            'id_funcionalidad' => DB::table('Funcionalidad')->insertGetId(['nombre' => 'Resultados', 'descripcion' => 'Resultados']),
+            'id_accion' => DB::table('Accion')->insertGetId(['nombre' => 'Publicar', 'descripcion' => 'Publicar']),
+            'efecto' => 'Allow',
+        ], 'id_privilegio');
+
+        $this->actingAs($actor, 'web')->getJson('/api/roles')->assertOk();
+        $this->getJson("/api/roles/{$destino->id_rol}/privilegios")->assertOk()
+            ->assertJsonPath('data.privilegios.0.delegable', false);
+        $this->putJson("/api/roles/{$destino->id_rol}/privilegios", ['privilegios' => [$grantable]])->assertOk();
+        $this->assertTrue(app(AutorizacionRolPrivilegio::class)->permite($actor->fresh()->setAttribute('id_rol', $destino->id_rol), 'Usuarios', 'Listar'));
+        $this->putJson("/api/roles/{$destino->id_rol}/privilegios", ['privilegios' => [$noDelegable]])->assertUnprocessable();
+        $this->putJson("/api/roles/{$actor->id_rol}/privilegios", ['privilegios' => []])->assertStatus(409);
     }
 
     public function test_registration_fails_closed_when_the_postulante_role_is_not_configured(): void
@@ -357,9 +431,21 @@ class UsersCu1Test extends TestCase
         $this->assertTrue(Hash::check('ClaveLocal123', $usuario->password_hash));
         $this->assertNotSame('ClaveLocal123', $usuario->password_hash);
         $this->assertDatabaseCount('Persona', 1);
-        $this->assertDatabaseCount('Rol_Privilegio', 10);
+        $this->assertDatabaseCount('Rol_Privilegio', 50);
         $this->assertDatabaseHas('Funcionalidad', ['nombre' => 'Usuarios']);
         $this->assertDatabaseHas('Accion', ['nombre' => 'Validar']);
+        $this->assertDatabaseHas('Accion', ['nombre' => 'Publicar']);
+        $idFuncionalidad = DB::table('Funcionalidad')->where('nombre', 'Convocatorias')->value('id_funcionalidad');
+        $idAccion = DB::table('Accion')->where('nombre', 'Publicar')->value('id_accion');
+        $idPrivilegio = DB::table('Privilegio')
+            ->where('id_funcionalidad', $idFuncionalidad)
+            ->where('id_accion', $idAccion)
+            ->where('efecto', 'Allow')
+            ->value('id_privilegio');
+        $this->assertDatabaseHas('Rol_Privilegio', [
+            'id_rol' => $usuario->id_rol,
+            'id_privilegio' => $idPrivilegio,
+        ]);
     }
 
     public function test_local_access_command_reuses_existing_person_and_is_idempotent(): void
@@ -388,7 +474,7 @@ class UsersCu1Test extends TestCase
 
         $this->assertDatabaseCount('Usuario', 1);
         $this->assertDatabaseCount('Rol', 1);
-        $this->assertDatabaseCount('Rol_Privilegio', 10);
+        $this->assertDatabaseCount('Rol_Privilegio', 50);
     }
 
     public function test_local_access_command_can_choose_an_existing_person_interactively(): void
@@ -487,7 +573,7 @@ class UsersCu1Test extends TestCase
         $this->assertSame('Habilitado', $objetivoActualizado->estado);
         $this->assertTrue(Hash::check('ClaveSegura123', $objetivoActualizado->password_hash));
 
-        $this->assertDatabaseCount('Rol_Privilegio', $privilegiosRolAnterior + 10);
+        $this->assertDatabaseCount('Rol_Privilegio', $privilegiosRolAnterior + 50);
         $this->assertDatabaseHas('Rol', [
             'id_rol' => $objetivoActualizado->id_rol,
             'nombre' => "Pruebas visuales local {$objetivo->id_usuario}",

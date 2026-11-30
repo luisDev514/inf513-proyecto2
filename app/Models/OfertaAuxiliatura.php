@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class OfertaAuxiliatura extends Model
@@ -33,4 +34,10 @@ class OfertaAuxiliatura extends Model
     {
         return $this->hasOne(OfertaSalaComputo::class, 'id_oferta', 'id_oferta');
     }
+
+    public function postulaciones(): HasMany
+    {
+        return $this->hasMany(Postulacion::class, 'id_oferta', 'id_oferta');
+    }
+
 }

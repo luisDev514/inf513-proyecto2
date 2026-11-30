@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Postulante extends Model
 {
@@ -20,5 +21,10 @@ class Postulante extends Model
     public function persona(): BelongsTo
     {
         return $this->belongsTo(Persona::class, 'id_persona', 'id_persona');
+    }
+
+    public function postulaciones(): HasMany
+    {
+        return $this->hasMany(Postulacion::class, 'id_postulante', 'id_persona');
     }
 }
