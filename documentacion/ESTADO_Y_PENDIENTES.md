@@ -1,5 +1,12 @@
 # Estado y pendientes del proyecto
 
+## Cierre visual y preparación de despliegue (2026-11-30)
+
+- Implementadas preferencias independientes de iluminación (día/noche) y paleta (Clásico/Adultos/Niños), guardadas en `localStorage` y aplicadas antes de cargar la SPA. Las seis combinaciones conservan las variables semánticas y las clases visuales existentes.
+- La guía de despliegue está en `documentacion/DESPLIEGUE.md`; describe actualización segura de una instalación existente, build Vite, Laravel, PostgreSQL y configuración SPA para Apache y Nginx. No reinicializa la base ni vuelve a sembrar datos.
+- `npm run typecheck` aprobó y `npm run build` completó en Vite 7.3.8. Rollup reportó dos comentarios `@__PURE__` de Zod removidos y el chunk JS supera 500 kB; ninguno bloquea la compilación. El sandbox dio `spawn EPERM` y el build se completó mediante ejecución autorizada fuera de él.
+- `git diff --check` aprobó. No se modificó la migración local pendiente ni se incluyó en estos cambios.
+
 Este documento resume el avance conocido y las decisiones relevantes. `AGENTS.md`, los modelos aprobados y los requisitos consolidados siguen siendo las fuentes principales.
 
 ## 1. Estado de los casos de uso
@@ -7,7 +14,6 @@ Este documento resume el avance conocido y las decisiones relevantes. `AGENTS.md
 - **CU1 – Gestión de Usuarios: parcialmente implementado.** Registro, autenticación, decisión de cuentas postulantes y gestión institucional están disponibles; falta recuperación de contraseña (R02) y validación integral con una persona docente/cuenta real.
 - **CU2 – Parametrización de Convocatorias: parcialmente implementado.** Hay creación/publicación de convocatorias, ofertas, carreras, requisitos y turnos; faltan edición de convocatoria y mantenimiento de Carrera_Materia y del catálogo AreaConocimiento, además de verificación integral con datos reales.
 - **CU3–CU8: implementación funcional disponible.** CU3–CU8 cuentan con pruebas Feature; queda pendiente verificación visual integral en navegador con datos y cuentas del entorno.
-
 
 ## 2. Funcionalidades implementadas
 
