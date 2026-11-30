@@ -5,6 +5,20 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Ingrese su contraseña.').max(255),
 });
 
+export const solicitarRecuperacionSchema = z.object({
+  correo_acceso: z.string().email('Ingrese un correo válido.').max(180),
+});
+
+export const restablecerContrasenaSchema = z
+  .object({
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(255),
+    password_confirmation: z.string().min(1, 'Confirme la contraseña.'),
+  })
+  .refine((values) => values.password === values.password_confirmation, {
+    message: 'Las contraseñas no coinciden.',
+    path: ['password_confirmation'],
+  });
+
 export const registrationSchema = z
   .object({
     numero_documento: z.string().min(1, 'Ingrese su número de documento.').max(30),
@@ -32,6 +46,8 @@ export const esquemaUsuarioInstitucional = z.object({
 export type ValoresUsuarioInstitucional = z.infer<typeof esquemaUsuarioInstitucional>;
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
+export type SolicitarRecuperacionValues = z.infer<typeof solicitarRecuperacionSchema>;
+export type RestablecerContrasenaValues = z.infer<typeof restablecerContrasenaSchema>;
 export type RegistrationFormValues = z.infer<typeof registrationSchema>;
 
 export interface AuthUser {

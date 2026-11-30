@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm, type FieldPath } from 'react-hook-form';
 import { ApiError } from '../../../services/api';
 import { esquemaConvocatoria, type ValoresConvocatoria } from '../esquemas';
@@ -74,7 +75,9 @@ const ConvocatoriaForm = ({
             Object.entries(error.validationErrors).forEach(([campo, mensajes]) => {
               setError(campo as FieldPath<ValoresConvocatoria>, { message: mensajes[0] });
             });
+            return;
           }
+          throw error;
         }
       })}
     >
@@ -108,7 +111,11 @@ const ConvocatoriaForm = ({
           {etiqueta}
           <input
             className="field-input"
-            disabled={soloLectura}
+            disabled={
+              soloLectura ||
+              (modo === 'edit' &&
+                (campo === 'fecha_publicacion_resultados' || campo === 'fecha_finalizacion'))
+            }
             type="datetime-local"
             {...register(campo)}
           />
@@ -129,9 +136,16 @@ const ConvocatoriaForm = ({
         )}
       </label>
       {(modo === 'create' || (modo === 'edit' && puedeEditar)) && (
-        <button className="primary-button" disabled={enviando} type="submit">
-          {enviando ? 'Guardando…' : modo === 'edit' ? 'Guardar cambios' : 'Guardar convocatoria'}
-        </button>
+        <div className="flex gap-3 sm:col-span-2">
+          <button className="primary-button" disabled={enviando} type="submit">
+            {enviando ? 'Guardando…' : modo === 'edit' ? 'Guardar cambios' : 'Guardar convocatoria'}
+          </button>
+          {modo === 'edit' && (
+            <Link className="secondary-button" to="/convocatorias">
+              Cancelar
+            </Link>
+          )}
+        </div>
       )}
     </form>
   );

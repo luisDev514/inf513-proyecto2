@@ -38,8 +38,8 @@ const ConvocatoriasPage = () => {
   }, [cargar]);
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-10 dark:bg-slate-950">
-      <section className="mx-auto max-w-5xl rounded-3xl bg-white p-7 dark:bg-slate-900">
+    <main className="page-surface">
+      <section className="w-full rounded-3xl card-surface p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">Convocatorias</h1>
@@ -47,11 +47,18 @@ const ConvocatoriasPage = () => {
               Consulta y administra las convocatorias de auxiliatura.
             </p>
           </div>
-          {permisos?.registrar && (
-            <Link className="primary-button" to="/convocatorias/crear">
-              Nueva convocatoria
-            </Link>
-          )}
+          <div className="flex flex-wrap gap-3">
+            {(permisos?.registrar || permisos?.editar) && (
+              <Link className="secondary-button" to="/areas-conocimiento">
+                Áreas de conocimiento
+              </Link>
+            )}
+            {permisos?.registrar && (
+              <Link className="primary-button" to="/convocatorias/crear">
+                Nueva convocatoria
+              </Link>
+            )}
+          </div>
         </div>
 
         {mensaje && (
@@ -69,6 +76,7 @@ const ConvocatoriasPage = () => {
             pagina={pagina}
             ultimaPagina={ultimaPagina}
             puedeConsultar={permisos.consultar}
+            puedeEditar={permisos.editar}
             onCambiarPagina={setPagina}
           />
         ) : permisos ? (

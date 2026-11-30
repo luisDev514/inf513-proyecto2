@@ -48,8 +48,8 @@ const RequisitosConvocatoriaPage = () => {
   }, [cargar]);
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-10 dark:bg-slate-950">
-      <section className="mx-auto max-w-6xl rounded-3xl bg-white p-7 dark:bg-slate-900">
+    <main className="page-surface">
+      <section className="w-full rounded-3xl card-surface p-7">
         <Link className="text-sm text-blue-700 underline" to="/convocatorias">
           Volver a convocatorias
         </Link>

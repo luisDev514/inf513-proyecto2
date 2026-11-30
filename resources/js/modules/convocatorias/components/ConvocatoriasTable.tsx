@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Pagination } from '../../../components/Pagination';
 import type { Convocatoria } from '../types';
 
 interface ConvocatoriasTableProps {
@@ -6,6 +7,7 @@ interface ConvocatoriasTableProps {
   pagina: number;
   ultimaPagina: number;
   puedeConsultar: boolean;
+  puedeEditar: boolean;
   onCambiarPagina: (pagina: number) => void;
 }
 
@@ -14,6 +16,7 @@ const ConvocatoriasTable = ({
   pagina,
   ultimaPagina,
   puedeConsultar,
+  puedeEditar,
   onCambiarPagina,
 }: ConvocatoriasTableProps) => (
   <section className="mt-6 overflow-x-auto">
@@ -21,57 +24,45 @@ const ConvocatoriasTable = ({
     {convocatorias.length === 0 ? (
       <p className="text-sm text-slate-600">No hay convocatorias registradas.</p>
     ) : (
-      <table className="w-full text-left text-sm">
+      <table className="data-table">
         <thead>
           <tr>
             <th className="p-3">Número</th>
             <th className="p-3">Gestión</th>
             <th className="p-3">Estado</th>
-            <th className="p-3">Acción</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
           {convocatorias.map((convocatoria) => (
-            <tr className="border-t" key={convocatoria.id_convocatoria}>
-              <td className="p-3">{convocatoria.numero}</td>
-              <td className="p-3">{convocatoria.gestion}</td>
-              <td className="p-3">{convocatoria.estado ?? '—'}</td>
-              <td className="p-3">
+            <tr key={convocatoria.id_convocatoria}>
+              <td>{convocatoria.numero}</td>
+              <td>{convocatoria.gestion}</td>
+              <td>{convocatoria.estado ?? 'No publicada'}</td>
+              <td>
                 {puedeConsultar && (
-                  <Link
-                    className="text-blue-700 underline"
-                    to={`/convocatorias/${convocatoria.id_convocatoria}`}
-                  >
+                  <Link className="text-link" to={`/convocatorias/${convocatoria.id_convocatoria}`}>
                     Consultar detalle
                   </Link>
                 )}
+                {puedeEditar &&
+                  !['publicada', 'cancelada'].includes(
+                    (convocatoria.estado ?? '').toLocaleLowerCase(),
+                  ) && (
+                    <Link
+                      className="text-link ml-3"
+                      to={`/convocatorias/${convocatoria.id_convocatoria}/editar`}
+                    >
+                      Editar
+                    </Link>
+                  )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
     )}
-    <div className="mt-4 flex gap-3">
-      <button
-        className="primary-button"
-        disabled={pagina <= 1}
-        onClick={() => onCambiarPagina(pagina - 1)}
-        type="button"
-      >
-        Anterior
-      </button>
-      <span>
-        Página {pagina} de {ultimaPagina}
-      </span>
-      <button
-        className="primary-button"
-        disabled={pagina >= ultimaPagina}
-        onClick={() => onCambiarPagina(pagina + 1)}
-        type="button"
-      >
-        Siguiente
-      </button>
-    </div>
+    <Pagination pagina={pagina} ultimaPagina={ultimaPagina} onCambiarPagina={onCambiarPagina} />
   </section>
 );
 

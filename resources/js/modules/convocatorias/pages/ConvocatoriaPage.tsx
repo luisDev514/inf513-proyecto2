@@ -6,6 +6,7 @@ import {
   consultarConvocatoria,
   obtenerPermisosConvocatoria,
   publicarConvocatoria,
+  editarConvocatoria,
 } from '../services/convocatoriasService';
 import type { Convocatoria, PermisosConvocatoria } from '../types';
 
@@ -20,6 +21,7 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
   const [permisos, setPermisos] = useState<PermisosConvocatoria | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -33,8 +35,12 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
       try {
         const nuevosPermisos = await obtenerPermisosConvocatoria();
         setPermisos(nuevosPermisos);
-        if (!nuevosPermisos.consultar) {
-          setMensaje('No tiene privilegio para consultar convocatorias.');
+        if (modo === 'edit' ? !nuevosPermisos.editar : !nuevosPermisos.consultar) {
+          setMensaje(
+            modo === 'edit'
+              ? 'No tiene privilegio para editar convocatorias.'
+              : 'No tiene privilegio para consultar convocatorias.',
+          );
           return;
         }
         setConvocatoria(await consultarConvocatoria(identificador));
@@ -52,7 +58,22 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     };
 
     void cargar();
-  }, [identificador]);
+  }, [identificador, modo]);
+
+  const guardar = async (valores: import('../esquemas').ValoresConvocatoria): Promise<void> => {
+    setGuardando(true);
+    try {
+      setConvocatoria(await editarConvocatoria(identificador, valores));
+      setMensaje('La convocatoria se actualizó correctamente.');
+    } catch (error: unknown) {
+      setMensaje(
+        error instanceof Error ? error.message : 'No fue posible actualizar la convocatoria.',
+      );
+      throw error;
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   const publicar = async (): Promise<void> => {
     if (!window.confirm('¿Confirma que desea publicar esta convocatoria?')) {
@@ -88,19 +109,19 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
             {mensaje}
           </p>
         )}
-        {modo === 'edit' && convocatoria && (
-          <p className="mt-4 text-sm text-amber-800" role="status">
-            La API y los privilegios configurados actualmente no incluyen edición de convocatorias.
-            Los campos se muestran sin permitir cambios.
-          </p>
-        )}
         {cargando ? (
           <p className="mt-6" role="status">
             Cargando convocatoria…
           </p>
-        ) : convocatoria && permisos?.consultar ? (
+        ) : convocatoria && permisos && (modo === 'edit' ? permisos.editar : permisos.consultar) ? (
           <>
-            <ConvocatoriaForm modo={modo} convocatoria={convocatoria} puedeEditar={false} />
+            <ConvocatoriaForm
+              modo={modo}
+              convocatoria={convocatoria}
+              puedeEditar={permisos.editar}
+              onSubmit={guardar}
+              enviando={guardando}
+            />
             {modo === 'view' && (
               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
                 <p className="text-sm text-slate-700 dark:text-slate-200">

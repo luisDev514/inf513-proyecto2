@@ -11,12 +11,15 @@ export { CrearRequisitoPage } from './pages/CrearRequisitoPage';
 export { RequisitoConvocatoriaPage } from './pages/RequisitoConvocatoriaPage';
 export { RequisitosConvocatoriaPage } from './pages/RequisitosConvocatoriaPage';
 export { OfertasConvocatoriaPage } from './pages/OfertasConvocatoriaPage';
+export { AreasConocimientoPage, AreaConocimientoFormPage } from './AreasConocimientoPages';
+export { ConvocatoriaContextPage } from './pages/ConvocatoriaContextPage';
 export {
   consultarConvocatoria,
   listarConvocatorias,
   obtenerPermisosConvocatoria,
   publicarConvocatoria,
   registrarConvocatoria,
+  editarConvocatoria,
 } from './services/convocatoriasService';
 export {
   consultarRequisito,

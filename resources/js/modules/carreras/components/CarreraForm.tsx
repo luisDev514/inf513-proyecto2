@@ -61,7 +61,7 @@ const CarreraForm = ({ modo, nombreInicial = '', onSubmit, onCancel }: CarreraFo
             {isSubmitting ? 'Guardando…' : modo === 'edit' ? 'Guardar cambios' : 'Registrar'}
           </button>
           {modo === 'edit' && onCancel && (
-            <button className="rounded-xl border px-4 py-2" onClick={onCancel} type="button">
+            <button className="secondary-button" onClick={onCancel} type="button">
               Cancelar
             </button>
           )}

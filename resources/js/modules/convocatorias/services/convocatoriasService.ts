@@ -32,11 +32,11 @@ export const listarConvocatorias = async (
 };
 
 export const consultarConvocatoria = async (id: number): Promise<Convocatoria> => {
-  const respuesta = await apiClient.get<Respuesta<Convocatoria>>(
+  const respuesta = await apiClient.get<Respuesta<Convocatoria> | Convocatoria>(
     endpointConParametros(ApiEndpoints.CONVOCATORIA, { id }),
   );
 
-  return respuesta.data.data;
+  return 'data' in respuesta.data ? respuesta.data.data : respuesta.data;
 };
 
 export const registrarConvocatoria = async (
@@ -51,6 +51,22 @@ export const registrarConvocatoria = async (
 
   const respuesta = await apiClient.post<{ data: Convocatoria }>(ApiEndpoints.CONVOCATORIAS, datos);
 
+  return respuesta.data.data;
+};
+
+export const editarConvocatoria = async (
+  id: number,
+  valores: ValoresConvocatoria,
+): Promise<Convocatoria> => {
+  const respuesta = await apiClient.put<Respuesta<Convocatoria>>(
+    endpointConParametros(ApiEndpoints.CONVOCATORIA, { id }),
+    {
+      ...valores,
+      numero: Number(valores.numero),
+      gestion: Number(valores.gestion),
+      max_postulaciones: valores.max_postulaciones ? Number(valores.max_postulaciones) : 4,
+    },
+  );
   return respuesta.data.data;
 };
 

@@ -93,6 +93,11 @@ const LoginPage = () => {
         </form>
 
         <p className="mt-6 text-sm text-slate-600 dark:text-slate-300">
+          <Link className="font-medium text-blue-700 hover:underline dark:text-blue-300" to="/recuperar-contrasena">
+            ¿Olvidó su contraseña?
+          </Link>
+        </p>
+        <p className="mt-6 text-sm text-slate-600 dark:text-slate-300">
           ¿Aún no tiene cuenta?{' '}
           <Link
             className="font-medium text-blue-700 hover:underline dark:text-blue-300"

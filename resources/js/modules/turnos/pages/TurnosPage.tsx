@@ -52,15 +52,15 @@ const TurnosPage = () => {
   };
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-10 dark:bg-slate-950">
-      <section className="mx-auto max-w-6xl rounded-3xl bg-white p-7 dark:bg-slate-900">
-        <Link className="text-sm text-blue-700 underline" to="/">
+    <main className="page-surface">
+      <section className="w-full rounded-3xl card-surface p-7">
+        <Link className="text-sm text-link" to="/">
           Volver al inicio
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">Catálogo general de turnos</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            <p className="mt-2 text-sm text-secondary">
               Horarios de trabajo de cuatro horas en aulas disponibles para ofertas de Sala de
               Cómputo.
             </p>
@@ -72,8 +72,8 @@ const TurnosPage = () => {
           )}
         </div>
 
-        <form className="mt-6 flex flex-wrap gap-3" onSubmit={buscar}>
-          <label className="field-label min-w-64 flex-1">
+        <form className="mt-6 flex flex-wrap items-end gap-3" onSubmit={buscar}>
+          <label className="flex min-w-64 flex-1 flex-col gap-1.5 text-sm font-medium text-content-primary">
             Buscar por aula
             <input
               className="field-input"
@@ -82,13 +82,13 @@ const TurnosPage = () => {
               value={busqueda}
             />
           </label>
-          <button className="secondary-button self-end" type="submit">
+          <button className="secondary-button" type="submit">
             Buscar
           </button>
         </form>
 
         {mensaje && (
-          <p className="mt-4 text-sm text-rose-700" role="alert">
+          <p className="mt-4 feedback-error text-sm" role="alert">
             {mensaje}
           </p>
         )}

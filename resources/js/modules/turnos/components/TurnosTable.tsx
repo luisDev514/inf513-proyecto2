@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Pagination } from '../../../components/Pagination';
 import type { Turno } from '../types';
 
 interface TurnosTableProps {
@@ -25,38 +26,35 @@ const TurnosTable = ({
       </p>
     ) : (
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
+        <table className="data-table">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-700">
-              <th className="p-3">Horario</th>
-              <th className="p-3">Aula</th>
-              <th className="p-3">Ofertas</th>
-              <th className="p-3">Designaciones</th>
-              {(puedeConsultar || puedeEditar) && <th className="p-3">Acciones</th>}
+            <tr>
+              <th>Horario</th>
+              <th>Aula</th>
+              <th>Ofertas</th>
+              <th>Designaciones</th>
+              {(puedeConsultar || puedeEditar) && <th>Acciones</th>}
             </tr>
           </thead>
           <tbody>
             {turnos.map((turno) => (
-              <tr className="border-b border-slate-100 dark:border-slate-800" key={turno.id_turno}>
-                <td className="p-3">
+              <tr key={turno.id_turno}>
+                <td>
                   {turno.hora_inicio}–{turno.hora_fin}
                 </td>
-                <td className="p-3">{turno.aula}</td>
-                <td className="p-3">{turno.cantidad_ofertas}</td>
-                <td className="p-3">{turno.cantidad_designaciones}</td>
+                <td>{turno.aula}</td>
+                <td>{turno.cantidad_ofertas}</td>
+                <td>{turno.cantidad_designaciones}</td>
                 {(puedeConsultar || puedeEditar) && (
-                  <td className="p-3">
+                  <td>
                     <div className="flex gap-3">
                       {puedeConsultar && (
-                        <Link className="text-blue-700 underline" to={`/turnos/${turno.id_turno}`}>
+                        <Link className="text-link" to={`/turnos/${turno.id_turno}`}>
                           Consultar
                         </Link>
                       )}
                       {puedeEditar && turno.editable && (
-                        <Link
-                          className="text-blue-700 underline"
-                          to={`/turnos/${turno.id_turno}/editar`}
-                        >
+                        <Link className="text-link" to={`/turnos/${turno.id_turno}/editar`}>
                           Editar
                         </Link>
                       )}
@@ -69,27 +67,7 @@ const TurnosTable = ({
         </table>
       </div>
     )}
-    <div className="mt-5 flex items-center justify-between">
-      <button
-        className="secondary-button"
-        disabled={pagina <= 1}
-        onClick={() => onCambiarPagina(pagina - 1)}
-        type="button"
-      >
-        Anterior
-      </button>
-      <span className="text-sm" aria-live="polite">
-        Página {pagina} de {ultimaPagina}
-      </span>
-      <button
-        className="secondary-button"
-        disabled={pagina >= ultimaPagina}
-        onClick={() => onCambiarPagina(pagina + 1)}
-        type="button"
-      >
-        Siguiente
-      </button>
-    </div>
+    <Pagination pagina={pagina} ultimaPagina={ultimaPagina} onCambiarPagina={onCambiarPagina} />
   </div>
 );
 

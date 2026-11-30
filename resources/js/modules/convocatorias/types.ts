@@ -36,6 +36,7 @@ export interface PermisosConvocatoria {
   consultar: boolean;
   registrar: boolean;
   publicar: boolean;
+  editar: boolean;
 }
 
 export interface OfertaConvocatoria {

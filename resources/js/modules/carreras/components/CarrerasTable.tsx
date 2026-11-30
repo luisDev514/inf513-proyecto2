@@ -1,66 +1,45 @@
 import type { Carrera } from '../types';
+import { Link } from 'react-router-dom';
 
 interface CarrerasTableProps {
   carreras: Carrera[];
-  pagina: number;
-  ultimaPagina: number;
   puedeEditar: boolean;
   onEditar: (carrera: Carrera) => void;
-  onCambiarPagina: (pagina: number) => void;
 }
 
-const CarrerasTable = ({
-  carreras,
-  pagina,
-  ultimaPagina,
-  puedeEditar,
-  onEditar,
-  onCambiarPagina,
-}: CarrerasTableProps) => (
-  <section className="mt-6">
-    <h2 className="mb-3 text-lg font-semibold">Carreras registradas</h2>
-    {carreras.length === 0 ? (
-      <p className="text-sm text-slate-600">No hay carreras registradas.</p>
-    ) : (
-      <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+const CarrerasTable = ({ carreras, puedeEditar, onEditar }: CarrerasTableProps) => (
+  <div className="mt-6 overflow-x-auto">
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th>Carrera</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
         {carreras.map((carrera) => (
-          <li className="flex items-center justify-between py-4" key={carrera.id_carrera}>
-            <span>{carrera.nombre}</span>
-            {puedeEditar && (
-              <button
-                className="text-blue-700 underline"
-                onClick={() => onEditar(carrera)}
-                type="button"
-              >
-                Editar
-              </button>
-            )}
-          </li>
+          <tr key={carrera.id_carrera}>
+            <td>{carrera.nombre}</td>
+            <td>
+              {puedeEditar && (
+                <>
+                  <button className="text-link" onClick={() => onEditar(carrera)} type="button">
+                    Editar
+                  </button>
+                  <Link className="text-link ml-3" to={`/carreras/${carrera.id_carrera}/materias`}>
+                    Materias
+                  </Link>
+                </>
+              )}
+            </td>
+          </tr>
         ))}
-      </ul>
+      </tbody>
+    </table>
+    {carreras.length === 0 && (
+      <p className="mt-4 text-sm text-secondary">No hay carreras registradas.</p>
     )}
-    <div className="mt-4 flex items-center gap-3">
-      <button
-        className="primary-button"
-        disabled={pagina <= 1}
-        onClick={() => onCambiarPagina(pagina - 1)}
-        type="button"
-      >
-        Anterior
-      </button>
-      <span>
-        Página {pagina} de {ultimaPagina}
-      </span>
-      <button
-        className="primary-button"
-        disabled={pagina >= ultimaPagina}
-        onClick={() => onCambiarPagina(pagina + 1)}
-        type="button"
-      >
-        Siguiente
-      </button>
-    </div>
-  </section>
+  </div>
 );
 
 export { CarrerasTable };

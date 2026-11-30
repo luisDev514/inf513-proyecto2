@@ -1,4 +1,4 @@
-import type { AuthUser, LoginFormValues, RegistrationFormValues } from '../features/auth/schemas';
+import type { AuthUser, LoginFormValues, RegistrationFormValues, RestablecerContrasenaValues, SolicitarRecuperacionValues } from '../features/auth/schemas';
 import { apiClient, initializeCsrf } from './api';
 import { ApiEndpoints } from './apiEndpoints';
 
@@ -24,6 +24,16 @@ export async function login(values: LoginFormValues): Promise<AuthUser> {
   const { data } = await apiClient.post<UserResponse>(ApiEndpoints.INICIAR_SESION, values);
 
   return data.data;
+}
+
+export async function solicitarRecuperacion(values: SolicitarRecuperacionValues): Promise<string> {
+  const { data } = await apiClient.post<MessageResponse>(ApiEndpoints.SOLICITAR_RECUPERACION, values);
+  return data.message;
+}
+
+export async function restablecerContrasena(values: RestablecerContrasenaValues & { correo_acceso: string; token: string }): Promise<string> {
+  const { data } = await apiClient.post<MessageResponse>(ApiEndpoints.RESTABLECER_CONTRASENA, values);
+  return data.message;
 }
 
 export async function getCurrentUser(signal?: AbortSignal): Promise<AuthUser> {
