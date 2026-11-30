@@ -11,6 +11,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // No se cargan datos ficticios durante la inicialización técnica.
+        $this->call(PostulanteRoleSeeder::class);
     }
 }

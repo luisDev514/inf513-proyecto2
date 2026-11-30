@@ -48,17 +48,53 @@ function spaDevMarker(): Plugin {
   };
 }
 
+function spaDevFallback(): Plugin {
+  return {
+    name: 'spa-dev-fallback',
+    configureServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        const ruta = request.url?.split('?')[0] ?? '/';
+        const esInterfaz = !(
+          ruta.startsWith('/api/') ||
+          ruta === '/api' ||
+          ruta.startsWith('/sanctum/') ||
+          ruta.startsWith('/resources/') ||
+          ruta.startsWith('/@') ||
+          ruta.startsWith('/spa/') ||
+          /\.[^/]+$/.test(ruta)
+        );
+
+        if (
+          request.method === 'GET' &&
+          esInterfaz &&
+          request.headers.accept?.includes('text/html')
+        ) {
+          request.url = '/resources/spa/index.html';
+        }
+
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/spa/' : '/',
   publicDir: false,
-  plugins: [react(), tailwindcss(), spaBuildOutput(), spaDevMarker()],
+  plugins: [react(), tailwindcss(), spaBuildOutput(), spaDevMarker(), spaDevFallback()],
   server: {
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
     origin: 'http://127.0.0.1:5173',
     cors: {
-      origin: 'http://127.0.0.1:8000',
+      origin: ['http://localhost:8000', 'http://127.0.0.1:8000'],
+    },
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/login': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/logout': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/sanctum': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
     fs: {
       allow: [projectRoot],

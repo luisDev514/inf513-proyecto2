@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Escuchar Xdebug (HTTP)",
+      "type": "php",
+      "request": "launch",
+      "port": 9003
+    },
+    {
+      "name": "Artisan: route:list",
+      "type": "php",
+      "request": "launch",
+      "program": "${workspaceFolder}/artisan",
+      "runtimeExecutable": "C:\\php\\php.exe",
+      "args": ["route:list"],
+      "cwd": "${workspaceFolder}",
+      "port": 9003
+    }
+  ]
+}

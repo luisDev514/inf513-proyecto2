@@ -19,6 +19,10 @@
 /storage/*.key
 /storage/pail
 /vendor
+/documentacion
+!/documentacion/
+/documentacion/*
+!/documentacion/ESTADO_Y_PENDIENTES.md
 /.composer-cache
 Homestead.json
 Homestead.yaml
