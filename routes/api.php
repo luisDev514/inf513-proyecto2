@@ -98,6 +98,10 @@ Route::middleware('auth:sanctum')->prefix('convocatorias')->group(function (): v
 
 Route::middleware('auth:sanctum')->prefix('usuarios')->group(function (): void {
     Route::get('/permisos', [AdministracionUsuariosController::class, 'permisos']);
+    Route::get('/docentes', [AdministracionUsuariosController::class, 'listarDocentes']);
+    Route::post('/docentes', [AdministracionUsuariosController::class, 'registrarDocente']);
+    Route::get('/docentes/{persona}', [AdministracionUsuariosController::class, 'consultarDocente'])->whereNumber('persona');
+    Route::put('/docentes/{persona}', [AdministracionUsuariosController::class, 'editarDocente'])->whereNumber('persona');
     Route::get('/', [AdministracionUsuariosController::class, 'listar']);
     Route::get('/personas-docentes-disponibles', [AdministracionUsuariosController::class, 'personasDocentesDisponibles']);
     Route::get('/roles-disponibles', [AdministracionUsuariosController::class, 'listarRoles']);

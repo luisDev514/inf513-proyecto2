@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\GuardarDocenteRequest;
 use App\Http\Requests\RegistrarUsuarioInstitucionalRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Docente;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
@@ -23,6 +25,9 @@ class AdministracionUsuariosController extends Controller
             'listar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Listar']),
             'consultar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Consultar']),
             'registrar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Registrar']),
+            'editar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Editar']),
+            'docentes' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Listar'])
+                || Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Registrar']),
             'validar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Validar']),
         ]]);
     }
@@ -96,6 +101,83 @@ class AdministracionUsuariosController extends Controller
             ->get(['id_persona', 'numero_documento', 'nombres', 'apellidos', 'correo']);
 
         return response()->json(['data' => $personas]);
+    }
+
+    public function listarDocentes(Request $request)
+    {
+        abort_unless(
+            Gate::forUser($request->user())->allows('privilege', ['Usuarios', 'Listar'])
+                || Gate::forUser($request->user())->allows('privilege', ['Usuarios', 'Registrar']),
+            403,
+        );
+
+        $docentes = Docente::query()->with(['persona.usuario'])->orderBy('id_persona')->paginate(20);
+
+        return response()->json($docentes->through(fn (Docente $docente): array => [
+            'id_persona' => $docente->id_persona,
+            'numero_documento' => $docente->persona?->numero_documento,
+            'nombres' => $docente->persona?->nombres,
+            'apellidos' => $docente->persona?->apellidos,
+            'correo' => $docente->persona?->correo,
+            'telefono' => $docente->persona?->telefono,
+            'tiene_cuenta' => $docente->persona?->usuario !== null,
+        ]));
+    }
+
+    public function registrarDocente(GuardarDocenteRequest $request)
+    {
+        $docente = DB::transaction(function () use ($request): Docente {
+            $persona = Persona::query()->create($request->validated());
+
+            return Docente::query()->create(['id_persona' => $persona->id_persona])->load('persona');
+        });
+
+        return response()->json(['data' => [
+            'id_persona' => $docente->id_persona,
+            'numero_documento' => $docente->persona->numero_documento,
+            'nombres' => $docente->persona->nombres,
+            'apellidos' => $docente->persona->apellidos,
+            'correo' => $docente->persona->correo,
+            'telefono' => $docente->persona->telefono,
+            'tiene_cuenta' => false,
+        ]], 201);
+    }
+
+    public function consultarDocente(Request $request, int $persona)
+    {
+        abort_unless(
+            Gate::forUser($request->user())->allows('privilege', ['Usuarios', 'Consultar'])
+                || Gate::forUser($request->user())->allows('privilege', ['Usuarios', 'Editar']),
+            403,
+        );
+
+        $docente = Docente::query()->with(['persona.usuario'])->findOrFail($persona);
+
+        return response()->json(['data' => [
+            'id_persona' => $docente->id_persona,
+            'numero_documento' => $docente->persona?->numero_documento,
+            'nombres' => $docente->persona?->nombres,
+            'apellidos' => $docente->persona?->apellidos,
+            'correo' => $docente->persona?->correo,
+            'telefono' => $docente->persona?->telefono,
+            'tiene_cuenta' => $docente->persona?->usuario !== null,
+        ]]);
+    }
+
+    public function editarDocente(GuardarDocenteRequest $request, int $persona)
+    {
+        $docente = Docente::query()->with('persona')->findOrFail($persona);
+        $docente->persona->update($request->validated());
+
+        return response()->json(['data' => [
+            'id_persona' => $docente->id_persona,
+            'numero_documento' => $docente->persona->numero_documento,
+            'nombres' => $docente->persona->nombres,
+            'apellidos' => $docente->persona->apellidos,
+            'correo' => $docente->persona->correo,
+            'telefono' => $docente->persona->telefono,
+            'tiene_cuenta' => DB::table('Usuario')->where('id_persona', $docente->id_persona)->exists(),
+        ]]);
     }
 
     public function listarRoles()

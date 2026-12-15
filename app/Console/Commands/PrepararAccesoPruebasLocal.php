@@ -25,6 +25,7 @@ class PrepararAccesoPruebasLocal extends Command
             'Listar' => 'Listar cuentas de usuario.',
             'Consultar' => 'Consultar cuentas de usuario.',
             'Registrar' => 'Registrar cuentas institucionales.',
+            'Editar' => 'Actualizar datos personales de docentes.',
             'Validar' => 'Resolver solicitudes de cuenta de postulante.',
         ],
         'Convocatorias' => [

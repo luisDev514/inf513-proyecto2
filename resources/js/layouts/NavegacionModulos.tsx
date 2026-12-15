@@ -96,6 +96,7 @@ const NavegacionModulos = () => {
             etiqueta: 'ADMINISTRACIÓN',
             items: [
               { etiqueta: 'Usuarios', ruta: '/usuarios', visible: usuarios.listar },
+              { etiqueta: 'Docentes', ruta: '/usuarios/docentes', visible: usuarios.docentes },
               {
                 etiqueta: 'Roles y privilegios',
                 ruta: '/roles-privilegios',

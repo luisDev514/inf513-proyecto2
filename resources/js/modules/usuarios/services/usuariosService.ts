@@ -2,10 +2,13 @@ import { apiClient } from '../../../services/api';
 import { ApiEndpoints, endpointConParametros } from '../../../services/apiEndpoints';
 import type {
   ListaUsuarios,
+  ListaDocentes,
+  DocenteGestionado,
   PermisosUsuarios,
   PersonaDisponible,
   RolDisponible,
   UsuarioGestionado,
+  ValoresDocente,
 } from '../types';
 
 interface Respuesta<T> {
@@ -17,6 +20,24 @@ export const listarUsuarios = async (pagina: number): Promise<ListaUsuarios> => 
     params: { page: pagina },
   });
   return respuesta.data;
+};
+
+export const listarDocentes = async (pagina: number): Promise<ListaDocentes> =>
+  (await apiClient.get<ListaDocentes>(ApiEndpoints.DOCENTES, { params: { page: pagina } })).data;
+
+export const consultarDocente = async (idPersona: number): Promise<DocenteGestionado> =>
+  (
+    await apiClient.get<{ data: DocenteGestionado }>(
+      endpointConParametros(ApiEndpoints.DOCENTE, { idPersona }),
+    )
+  ).data.data;
+
+export const registrarDocente = async (datos: ValoresDocente): Promise<void> => {
+  await apiClient.post(ApiEndpoints.DOCENTES, datos);
+};
+
+export const editarDocente = async (idPersona: number, datos: ValoresDocente): Promise<void> => {
+  await apiClient.put(endpointConParametros(ApiEndpoints.DOCENTE, { idPersona }), datos);
 };
 
 export const obtenerPermisosUsuarios = async (): Promise<PermisosUsuarios> => {

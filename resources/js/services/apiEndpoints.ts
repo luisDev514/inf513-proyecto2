@@ -8,6 +8,8 @@ export const enum ApiEndpoints {
   USUARIO_AUTENTICADO = '/api/user',
   USUARIOS = '/api/usuarios',
   USUARIOS_PERMISOS = '/api/usuarios/permisos',
+  DOCENTES = '/api/usuarios/docentes',
+  DOCENTE = '/api/usuarios/docentes/:idPersona',
   USUARIOS_PERSONAS_DISPONIBLES = '/api/usuarios/personas-docentes-disponibles',
   USUARIOS_ROLES_DISPONIBLES = '/api/usuarios/roles-disponibles',
   USUARIOS_INSTITUCIONALES = '/api/usuarios/institucionales',

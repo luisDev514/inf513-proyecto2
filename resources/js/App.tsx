@@ -13,7 +13,7 @@ import { AccountPage } from './pages/AccountPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { WelcomePage } from './pages/WelcomePage';
-import { CrearUsuarioPage, UsuariosPage } from './modules/usuarios';
+import { CrearUsuarioPage, DocenteFormPage, DocentesPage, UsuariosPage } from './modules/usuarios';
 import { TurnoPage, TurnosPage } from './modules/turnos';
 import {
   CargarDocumentoPage,
@@ -70,6 +70,9 @@ const App = () => {
         <Route element={<UsuariosPage />} path="/usuarios" />
         <Route element={<RolesPrivilegiosPage />} path="/roles-privilegios" />
         <Route element={<CrearUsuarioPage />} path="/usuarios/crear" />
+        <Route element={<DocentesPage />} path="/usuarios/docentes" />
+        <Route element={<DocenteFormPage modo="create" />} path="/usuarios/docentes/crear" />
+        <Route element={<DocenteFormPage modo="edit" />} path="/usuarios/docentes/:id/editar" />
         <Route element={<MisPostulacionesPage />} path="/mis-postulaciones" />
         <Route element={<RevisionPostulacionesPage />} path="/postulaciones/gestion" />
         <Route element={<RevisionPostulacionPage />} path="/postulaciones/gestion/:idPostulacion" />

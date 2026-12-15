@@ -347,6 +347,54 @@ class UsersCu1Test extends TestCase
         ]))->assertUnprocessable();
     }
 
+    public function test_docente_crud_reuses_persona_and_docente_entities_and_checks_privileges(): void
+    {
+        $actor = $this->crearUsuarioAdministradorDePrueba();
+        $payload = [
+            'numero_documento' => 'DOC-2026-001',
+            'nombres' => 'María Elena',
+            'apellidos' => 'Rojas Paz',
+            'correo' => 'maria.rojas@example.test',
+            'telefono' => '70012345',
+        ];
+
+        $this->actingAs($actor, 'web')->getJson('/api/usuarios/docentes')->assertForbidden();
+        $this->postJson('/api/usuarios/docentes', $payload)->assertForbidden();
+
+        $this->otorgarPrivilegio($actor, 'Registrar', 'Allow');
+        $created = $this->postJson('/api/usuarios/docentes', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.nombres', 'María Elena')
+            ->assertJsonPath('data.tiene_cuenta', false);
+        $this->postJson('/api/usuarios/docentes', $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors(['numero_documento']);
+        $persona = $created->json('data.id_persona');
+        $this->assertDatabaseHas('Persona', ['id_persona' => $persona, 'numero_documento' => 'DOC-2026-001']);
+        $this->assertDatabaseHas('Docente', ['id_persona' => $persona]);
+        $this->getJson('/api/usuarios/docentes')->assertOk()->assertJsonPath('data.0.id_persona', $persona);
+        $this->getJson('/api/usuarios/personas-docentes-disponibles')
+            ->assertOk()->assertJsonPath('data.0.id_persona', $persona);
+        $this->getJson("/api/usuarios/docentes/{$persona}")->assertForbidden();
+        $this->putJson("/api/usuarios/docentes/{$persona}", $payload)->assertForbidden();
+
+        $this->otorgarPrivilegio($actor, 'Editar', 'Allow');
+        $this->getJson("/api/usuarios/docentes/{$persona}")->assertOk()->assertJsonPath('data.correo', $payload['correo']);
+        $this->putJson("/api/usuarios/docentes/{$persona}", array_merge($payload, [
+            'nombres' => 'María Elena Inés',
+            'telefono' => '70054321',
+        ]))->assertOk()->assertJsonPath('data.nombres', 'María Elena Inés');
+        $this->assertDatabaseHas('Persona', ['id_persona' => $persona, 'telefono' => '70054321']);
+        $this->assertDatabaseCount('Docente', 1);
+        $this->postJson('/api/usuarios/institucionales', [
+            'id_persona' => $persona,
+            'id_rol' => $actor->id_rol,
+            'nombre_usuario' => 'docente_maria',
+            'correo_acceso' => 'maria.acceso@example.test',
+            'password' => 'ClaveSegura123',
+        ])->assertCreated();
+        $this->getJson('/api/usuarios/docentes')->assertJsonPath('data.0.tiene_cuenta', true);
+    }
+
     public function test_convocatoria_registration_and_consultation_require_explicit_privileges(): void
     {
         $actor = $this->crearUsuarioAdministradorDePrueba();
@@ -431,7 +479,7 @@ class UsersCu1Test extends TestCase
         $this->assertTrue(Hash::check('ClaveLocal123', $usuario->password_hash));
         $this->assertNotSame('ClaveLocal123', $usuario->password_hash);
         $this->assertDatabaseCount('Persona', 1);
-        $this->assertDatabaseCount('Rol_Privilegio', 50);
+        $this->assertDatabaseCount('Rol_Privilegio', 51);
         $this->assertDatabaseHas('Funcionalidad', ['nombre' => 'Usuarios']);
         $this->assertDatabaseHas('Accion', ['nombre' => 'Validar']);
         $this->assertDatabaseHas('Accion', ['nombre' => 'Publicar']);
@@ -474,7 +522,7 @@ class UsersCu1Test extends TestCase
 
         $this->assertDatabaseCount('Usuario', 1);
         $this->assertDatabaseCount('Rol', 1);
-        $this->assertDatabaseCount('Rol_Privilegio', 50);
+        $this->assertDatabaseCount('Rol_Privilegio', 51);
     }
 
     public function test_local_access_command_can_choose_an_existing_person_interactively(): void
@@ -573,7 +621,7 @@ class UsersCu1Test extends TestCase
         $this->assertSame('Habilitado', $objetivoActualizado->estado);
         $this->assertTrue(Hash::check('ClaveSegura123', $objetivoActualizado->password_hash));
 
-        $this->assertDatabaseCount('Rol_Privilegio', $privilegiosRolAnterior + 50);
+        $this->assertDatabaseCount('Rol_Privilegio', $privilegiosRolAnterior + 51);
         $this->assertDatabaseHas('Rol', [
             'id_rol' => $objetivoActualizado->id_rol,
             'nombre' => "Pruebas visuales local {$objetivo->id_usuario}",
