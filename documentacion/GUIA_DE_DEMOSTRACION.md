@@ -31,8 +31,8 @@ El menú se construye por privilegios. La matriz se encuentra en **Administraci�
 
 ## Escenarios CU1–CU8
 
-- **CU1:** módulo de usuarios. La recuperación de contraseña depende de la configuración del mailer; el mailer local actual registra mensajes en el log.
-- **CU2:** carrera/materia, aula, turno, tipo de laboratorio, área, tipo documental, requisito y ofertas de Cátedra y Sala de Cómputo.
+- **CU1:** desde **Administración → Docentes** registrar/editar docentes; luego **Administración → Usuarios → Nuevo usuario** vincula una cuenta institucional con un docente existente. La recuperación de contraseña depende de la configuración del mailer; el mailer local actual registra mensajes en el log.
+- **CU2:** carrera/materia, aula, turno, tipo de laboratorio, área, tipo documental, requisito y ofertas de Cátedra y Sala de Cómputo. En el detalle, iniciar evaluación se habilita cuando vencen el periodo de postulación y la fecha de inicio configurada.
 - **CU3:** **Postulaciones → Ofertas disponibles** muestra la convocatoria abierta 901; como postulante se revisan sus expedientes y postulaciones.
 - **CU4:** **Postulaciones → Revisión** muestra una postulación observada con subsanación vigente, una rechazada y postulaciones pendientes.
 - **CU5:** existen asignaciones a evaluador y puntajes de méritos; una oferta de Sala de Cómputo conserva una evaluación pendiente.

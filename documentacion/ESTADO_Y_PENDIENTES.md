@@ -11,22 +11,20 @@ Este documento resume el avance conocido y las decisiones relevantes. `AGENTS.md
 
 ## 1. Estado de los casos de uso
 
-- **CU1 – Gestión de Usuarios: parcialmente implementado.** Registro, autenticación, decisión de cuentas postulantes y gestión institucional están disponibles; falta recuperación de contraseña (R02) y validación integral con una persona docente/cuenta real.
-- **CU2 – Parametrización de Convocatorias: parcialmente implementado.** Hay creación/publicación de convocatorias, ofertas, carreras, requisitos y turnos; faltan edición de convocatoria y mantenimiento de Carrera_Materia y del catálogo AreaConocimiento, además de verificación integral con datos reales.
-- **CU3–CU8: implementación funcional disponible.** CU3–CU8 cuentan con pruebas Feature; queda pendiente verificación visual integral en navegador con datos y cuentas del entorno.
+- **CU1–CU8: implementación funcional amplia, con brechas y validaciones pendientes.** Las funcionalidades principales y sus pantallas están implementadas; las secciones 10–15 registran sus pruebas y limitaciones específicas. Este resumen no implica cobertura completa de todos los requisitos consolidados.
+- **CU1:** recuperación de contraseña, autenticación, registro y decisiones de cuentas están implementados. El módulo permite crear y editar docentes usando las entidades `Persona` y `Docente`; no ofrece baja porque V11 no define estado ni baja lógica para docentes.
+- **CU2:** edición de convocatorias, asociaciones Carrera–Materia, áreas, requisitos, ofertas y turnos están implementados. Se puede iniciar la etapa de evaluación al vencer el cierre y la fecha configurada. La cancelación está limitada a convocatorias Publicadas antes de la fecha de evaluación y sin evaluaciones registradas.
+- **CU3–CU8:** las funcionalidades principales cuentan con pruebas Feature. Se completaron la programación inicial de evaluaciones, carga/consulta autorizada de evidencia de examen y baja lógica de designaciones. Persisten algunas auditorías no soportadas por V11 y verificaciones visuales integrales.
 
 ## 2. Funcionalidades implementadas
 
-- **Usuarios:** registro de postulantes con rol asignado por servidor y estado inicial pendiente; autenticación y cierre de sesión mediante Laravel Sanctum; listado, detalle, registro institucional y decisiones sobre cuentas postulantes según los privilegios existentes.
-- **Convocatorias:** listado paginado, detalle y registro. El formulario de alta está separado del listado. La interfaz incluye ofertas y enlaces de configuración relacionados.
+- **Usuarios:** registro público de postulantes con rol asignado por servidor; autenticación, cierre de sesión y recuperación de contraseña; listado/detalle de cuentas, alta/edición de docentes, registro de cuenta institucional para docentes existentes y decisiones sobre cuentas postulantes según privilegios.
+- **Convocatorias:** listado, alta, detalle, edición protegida, publicación, inicio de evaluación sujeto a fechas y cancelación protegida; ofertas y configuraciones relacionadas en páginas independientes.
 - **Ofertas de auxiliatura:** listado, detalle, registro y edición, con los tipos Cátedra y Sala de Cómputo, catálogos, áreas y bloqueo de cambios cuando la convocatoria está publicada.
 - **Requisitos de convocatoria:** listado por convocatoria; alta, detalle y edición; definiciones reutilizables con copia de atributos en `Convocatoria_Requisito`; aplicación General, Cátedra o Sala de Cómputo; autorización por privilegios y bloqueo de cambios cuando la convocatoria está publicada. No se implementa eliminación ni verificación de requisitos.
 - **Carreras:** listado, registro y edición.
 - **Catálogo general de turnos:** listado paginado y filtrable, detalle, registro y edición de turnos todavía no asociados a ofertas. Se administra desde `/turnos`, de forma independiente de una convocatoria.
-- **CU3–CU8: implementación funcional disponible.** CU3–CU8 cuentan con pruebas Feature; queda pendiente verificación visual integral en navegador con datos y cuentas del entorno.
 - **Frontend:** SPA React/TypeScript modular, navegación con React Router, servicios Axios y endpoints centralizados en `ApiEndpoints`; formularios con React Hook Form y Zod.
-
-La persistencia y consulta visual satisfactoria de una convocatoria requieren una convocatoria existente. En la última revisión visual el listado estaba vacío; se comprobó el formulario y su validación, sin insertar datos de prueba.
 
 ## 3. Decisiones arquitectónicas obligatorias
 
@@ -54,30 +52,30 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 
 ## 5. Funcionalidades pendientes y futuras
 
-### Gestión de temas
+### Brechas funcionales identificadas
 
-- Requerimiento pendiente de implementar.
-- No iniciar hasta contar con definición funcional y alcance aprobados.
 
-### Menú dinámico por roles y privilegios
 
-- Construir las opciones de navegación a partir de los privilegios efectivos del usuario.
-- Ocultar opciones no autorizadas, manteniendo siempre la comprobación real en backend.
-- Reutilizar el servicio y modelo de autorización actuales; no introducir un segundo mecanismo.
 
-### Otras verificaciones pendientes
+- Confirmar en R05 que la política conservadora implementada (solo estado Publicada, antes de la fecha de evaluación y sin evaluaciones registradas) coincide con la transición aprobada; R05 no estuvo disponible en el repositorio para verificarla.
 
-- Verificar creación persistente y consulta visual de una convocatoria real cuando haya datos disponibles, sin crear datos de prueba.
-- La edición de convocatorias requiere soporte backend y privilegio correspondiente; la pantalla actual no debe fingir que puede guardar cambios.
-- La consulta visual de detalle de convocatoria requiere un registro existente.
-- Verificar visualmente la gestión de requisitos con una convocatoria existente; el entorno revisado no tenía convocatorias y no se añadieron datos de prueba.
-- Definir si se permitirá eliminar una definición de requisito. La operación no está especificada y las verificaciones pueden referenciarla.
+### Límites que requieren decisión del modelo
+
+- La auditoría de la transcripción inicial de méritos y la identificación del usuario que publica resultados no están soportadas por las relaciones/campos de V11 descritos en este estado. No añadir entidades ni columnas sin aprobación del modelo.
+- El registro de visitas, contador visible, eventos de acceso con IP y recursos más consultados aparecen en `AGENTS.md`, pero no se identificó estructura equivalente en V11. Definir una solución compatible antes de implementarlos.
+
+### Verificaciones y entregables pendientes
+
+- Completar una revisión visual de los flujos con las cuentas y escenarios locales de demostración.
+- Revisar accesibilidad integral; se agregó al layout el control de tamaño de texto Normal/Grande/Muy grande, persistente por navegador.
+- Añadir búsqueda global; Reportes ofrece estadísticas, pero no sustituye una búsqueda global ni un tablero de inicio.
+- Completar y revisar los entregables PUDS pendientes (especificaciones textuales de CU, diagrama general, paquetes/despliegue y manuales/informe según la rúbrica). Los diagramas actuales se describen como preliminares en `documentacion/modelos/README.md`.
 
 ## 6. Próximos pasos
 
-1. Continuar CU2 con las parametrizaciones aún pendientes propias de convocatorias y ofertas.
-2. Verificar visualmente la persistencia y consulta de requisitos cuando exista una convocatoria para revisión sin insertar datos de prueba.
-3. Mantener este resumen actualizado al cerrar cada bloque importante.
+1. Confirmar en R05 la transición de cancelación implementada, sin alterar V11.
+2. Definir con aprobación del modelo cómo cubrir auditorías y métricas de acceso/visitas no soportadas por V11.
+3. Completar las verificaciones visuales y los entregables académicos que exija la rúbrica.
 
 ## 7. Verificación funcional de requisitos (2026-11-30)
 
@@ -224,8 +222,8 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 - CU1: recuperación y restablecimiento usando el broker nativo de Laravel con tokens en cache (60 min, limitación de solicitudes, uso único), endpoint sin enumeración de correos y páginas React enlazadas desde login. El registro público de postulantes y la creación institucional restringida a personas docentes existentes se conservan; se amplió cobertura de pruebas.
 - CU2: edición protegida de convocatorias en página independiente, bloqueada tras publicación/cancelación o postulaciones existentes; asociaciones paginadas Carrera–Materia con asociación repetible entre carreras; catálogo paginado de áreas con alta, consulta/edición y uso en las opciones de evaluación. No se ofrece borrado de áreas porque V11 no define desactivación y hay referencias restrictivas.
 - El helper local se mantiene idempotente y completa los privilegios exactos que declara; no crea equivalencias.
-- Pendiente: verificación visual con cuentas locales y configurar el transporte de correo para envío real. Suite CU1/CU2, suite completa y análisis frontend aún en ejecución/verificación al cierre de este cambio.
-- Cierre de verificación: `php artisan test --compact` aprobó 92 pruebas y 587 aserciones. También aprobaron TypeScript, ESLint sin warnings y Prettier; Pint aprobó los archivos PHP pertinentes. No se ejecutó `npm run build` por indicación.
+- Pendiente: verificación visual con cuentas locales y configurar el transporte de correo para envío real.
+- Cierre de verificación: `php artisan test --compact` aprobó 92 pruebas y 587 aserciones. También aprobaron TypeScript, ESLint sin warnings y Prettier; Pint aprobó los archivos PHP pertinentes. El build se ejecutó posteriormente y su resultado se registra en la sección de cierre visual y despliegue.
 - Configuración de correo: para entrega real definir las variables estándar `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` y `MAIL_FROM_ADDRESS` en el entorno; el flujo usa el mailer existente.
 
 ## Cobertura de navegación administrativa
