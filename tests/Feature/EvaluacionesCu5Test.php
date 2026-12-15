@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -32,6 +33,7 @@ class EvaluacionesCu5Test extends TestCase
         [$teacher, $offer] = $this->docenteConOferta('Catedra');
         $postulacion = $this->postulacion($offer, 'Habilitado');
         $assignment = $this->asignacion($offer, $teacher);
+        $this->assertSame((int) $teacher->id_persona, (int) DB::table('Asignacion_Evaluador')->where('id_asignacion_evaluador', $assignment)->value('id_docente_titular'));
 
         $this->actingAs($teacher, 'web')
             ->postJson("/api/evaluaciones/postulaciones/{$postulacion}/asignaciones/{$assignment}/calificacion", ['calificacion' => 80])
@@ -69,6 +71,47 @@ class EvaluacionesCu5Test extends TestCase
             ->assertForbidden();
         $this->actingAs($teacher, 'web')->postJson("/api/evaluaciones/postulaciones/{$notQualified}/asignaciones/{$assignment}/calificacion", ['calificacion' => 70])
             ->assertStatus(409);
+    }
+
+    public function test_programa_evaluacion_y_luego_registra_calificacion_sobre_el_mismo_registro(): void
+    {
+        [$teacher, $offer] = $this->docenteConOferta('Catedra');
+        $postulacion = $this->postulacion($offer, 'Habilitado');
+        $assignment = $this->asignacion($offer, $teacher);
+        $when = now()->addDay()->format('Y-m-d H:i:s');
+
+        $this->actingAs($teacher, 'web')
+            ->postJson("/api/evaluaciones/postulaciones/{$postulacion}/asignaciones/{$assignment}/programacion", ['fecha_programada' => $when])
+            ->assertCreated();
+        $this->postJson("/api/evaluaciones/postulaciones/{$postulacion}/asignaciones/{$assignment}/programacion", ['fecha_programada' => $when])
+            ->assertStatus(409);
+        $this->postJson("/api/evaluaciones/postulaciones/{$postulacion}/asignaciones/{$assignment}/calificacion", ['calificacion' => 80])
+            ->assertCreated();
+        $this->assertDatabaseCount('Evaluacion', 1);
+        $this->assertDatabaseHas('Evaluacion', ['id_postulacion' => $postulacion, 'fecha_programada' => $when, 'calificacion' => 80]);
+    }
+
+    public function test_evidencia_de_examen_se_guarda_en_privado_y_solo_la_consulta_el_evaluador_asignado(): void
+    {
+        [$teacher, $offer] = $this->docenteConOferta('Catedra');
+        $other = $this->crearDocente('otro@example.test');
+        $this->assertNotSame((int) $teacher->id_persona, (int) $other->id_persona);
+        $postulacion = $this->postulacion($offer, 'Habilitado');
+        $assignment = $this->asignacion($offer, $teacher);
+        $response = $this->actingAs($teacher, 'web')->post(
+            "/api/evaluaciones/postulaciones/{$postulacion}/asignaciones/{$assignment}/calificacion",
+            ['calificacion' => 78, 'evidencia_examen' => UploadedFile::fake()->create('evidencia.pdf', 20, 'application/pdf')],
+            ['Accept' => 'application/json'],
+        );
+        $response->assertCreated();
+        $evaluation = $response->json('data.id_evaluacion');
+        $path = DB::table('Evaluacion')->where('id_evaluacion', $evaluation)->value('evidencia_examen');
+        $this->assertNotEmpty($path);
+        Storage::disk('local')->assertExists($path);
+        $this->get("/api/evaluaciones/{$evaluation}/evidencia")->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($other, 'web');
+        $this->get("/api/evaluaciones/{$evaluation}/evidencia")->assertForbidden();
     }
 
     public function test_registra_meritos_solo_con_formulario_y_reutiliza_puntaje_en_la_convocatoria(): void
@@ -234,6 +277,7 @@ class EvaluacionesCu5Test extends TestCase
             $t->unsignedBigInteger('id_asignacion_evaluador');
             $t->timestamp('fecha_programada')->nullable();
             $t->timestamp('fecha_realizacion')->nullable();
+            $t->string('evidencia_examen', 500)->nullable();
             $t->decimal('calificacion', 5, 2)->nullable();
             $t->string('estado')->nullable();
             $t->unsignedBigInteger('id_docente_calificador')->nullable();
@@ -275,6 +319,9 @@ class EvaluacionesCu5Test extends TestCase
         $action = DB::table('Accion')->insertGetId(['nombre' => 'Registrar'], 'id_accion');
         $privilege = DB::table('Privilegio')->insertGetId(['id_funcionalidad' => $function, 'id_accion' => $action, 'efecto' => 'Allow'], 'id_privilegio');
         DB::table('Rol_Privilegio')->insert(['id_rol' => $role, 'id_privilegio' => $privilege]);
+        $listAction = DB::table('Accion')->insertGetId(['nombre' => 'Listar'], 'id_accion');
+        $listPrivilege = DB::table('Privilegio')->insertGetId(['id_funcionalidad' => $function, 'id_accion' => $listAction, 'efecto' => 'Allow'], 'id_privilegio');
+        DB::table('Rol_Privilegio')->insert(['id_rol' => $role, 'id_privilegio' => $listPrivilege]);
 
         return $user;
     }

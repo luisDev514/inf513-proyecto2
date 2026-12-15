@@ -51,6 +51,8 @@ export interface EvaluacionPropia {
     postulante: string;
     calificacion: number | null;
     id_evaluacion: number | null;
+    fecha_programada: string | null;
+    tiene_evidencia: boolean;
   }>;
 }
 

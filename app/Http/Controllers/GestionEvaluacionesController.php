@@ -134,7 +134,9 @@ class GestionEvaluacionesController extends Controller
             'id_docente_titular' => ['required', 'integer', 'exists:Docente,id_persona'],
             'id_docente_suplente' => ['nullable', 'integer', 'different:id_docente_titular', 'exists:Docente,id_persona'],
         ]);
-        $offer = OfertaAuxiliatura::query()->with(['ofertaCatedra', 'ofertaSalaComputo'])->findOrFail($data['id_oferta']);
+        $offer = OfertaAuxiliatura::query()->with(['convocatoria', 'ofertaCatedra', 'ofertaSalaComputo'])->findOrFail($data['id_oferta']);
+        abort_if(mb_strtolower((string) $offer->convocatoria?->estado) === 'cancelada', 409,
+            'No se pueden asignar evaluadores a una convocatoria cancelada.');
         $isCatedra = $offer->ofertaCatedra !== null;
         abort_if(($isCatedra && ! empty($data['id_area_oferta'])) || (! $isCatedra && empty($data['id_area_oferta'])), 422,
             'Cátedra se asigna por oferta y Sala de Cómputo por área de oferta.');
@@ -169,38 +171,97 @@ class GestionEvaluacionesController extends Controller
                         ->where('id_asignacion_evaluador', $a->id_asignacion_evaluador)->first();
 
                     return ['id_postulacion' => $p->id_postulacion, 'postulante' => trim(($p->postulante?->persona?->nombres ?? '').' '.($p->postulante?->persona?->apellidos ?? '')),
-                        'calificacion' => $evaluation?->calificacion, 'id_evaluacion' => $evaluation?->id_evaluacion];
+                        'calificacion' => $evaluation?->calificacion, 'id_evaluacion' => $evaluation?->id_evaluacion,
+                        'fecha_programada' => $evaluation?->fecha_programada?->toIso8601String(),
+                        'tiene_evidencia' => (bool) $evaluation?->evidencia_examen];
                 }),
         ])]);
+    }
+
+    public function programar(Request $request, int $postulacion, int $asignacion)
+    {
+        Gate::authorize('privilege', ['Evaluaciones', 'Registrar']);
+        $data = $request->validate(['fecha_programada' => ['required', 'date', 'after:now']]);
+        $persona = (int) $request->user()->id_persona;
+        $p = Postulacion::query()->with('oferta.convocatoria')->findOrFail($postulacion);
+        abort_unless($p->estado_habilitacion === 'Habilitado', 409, 'Solo se programan postulaciones habilitadas.');
+        abort_if(mb_strtolower((string) $p->oferta?->convocatoria?->estado) === 'cancelada'
+            || $p->oferta?->convocatoria?->fecha_publicacion_resultados || $p->oferta?->convocatoria?->fecha_finalizacion,
+            409, 'El proceso ya fue publicado o finalizado.');
+        $assignment = AsignacionEvaluador::query()->where('id_oferta', $p->id_oferta)->findOrFail($asignacion);
+        abort_unless(in_array($persona, [(int) $assignment->id_docente_titular, (int) $assignment->id_docente_suplente], true),
+            403, 'El docente no pertenece a la asignación.');
+        $evaluation = Evaluacion::query()->firstOrNew([
+            'id_postulacion' => $p->id_postulacion,
+            'id_asignacion_evaluador' => $assignment->id_asignacion_evaluador,
+        ]);
+        abort_if($evaluation->fecha_programada !== null, 409, 'La evaluación ya tiene una fecha programada; use la operación de reprogramación.');
+        abort_if($evaluation->calificacion !== null, 409, 'La evaluación ya fue calificada.');
+        $evaluation->fecha_programada = $data['fecha_programada'];
+        $evaluation->save();
+
+        return response()->json(['data' => ['id_evaluacion' => $evaluation->id_evaluacion,
+            'fecha_programada' => $evaluation->fecha_programada->toIso8601String()]], $evaluation->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function evidencia(Request $request, int $evaluacion)
+    {
+        Gate::authorize('privilege', ['Evaluaciones', 'Listar']);
+        $record = Evaluacion::query()->with('asignacion')->findOrFail($evaluacion);
+        $persona = (int) $request->user()->id_persona;
+        $evaluadores = array_filter([
+            $record->asignacion?->id_docente_titular,
+            $record->asignacion?->id_docente_suplente,
+        ], fn ($id): bool => $id !== null);
+        abort_unless(in_array($persona, array_map('intval', $evaluadores), true), 403);
+        abort_unless($record->evidencia_examen && Storage::disk('local')->exists($record->evidencia_examen), 404);
+
+        return Storage::disk('local')->download($record->evidencia_examen, basename($record->evidencia_examen));
     }
 
     public function calificar(Request $request, int $postulacion, int $asignacion, CalcularPuntajeExamen $calculator)
     {
         Gate::authorize('privilege', ['Evaluaciones', 'Registrar']);
-        $data = $request->validate(['calificacion' => ['required', 'numeric', 'min:0', 'max:100']]);
+        $data = $request->validate([
+            'calificacion' => ['required', 'numeric', 'min:0', 'max:100'],
+            'evidencia_examen' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ]);
         $persona = (int) $request->user()->id_persona;
-        $p = Postulacion::query()->with('oferta')->findOrFail($postulacion);
+        $p = Postulacion::query()->with('oferta.convocatoria')->findOrFail($postulacion);
         abort_unless($p->estado_habilitacion === 'Habilitado', 409, 'Solo se califican postulaciones habilitadas.');
-        abort_if($p->oferta?->convocatoria?->fecha_publicacion_resultados, 409, 'Los resultados publicados son definitivos.');
+        abort_if(mb_strtolower((string) $p->oferta?->convocatoria?->estado) === 'cancelada'
+            || $p->oferta?->convocatoria?->fecha_publicacion_resultados, 409,
+            'No se califican evaluaciones de convocatorias canceladas ni procesos con resultados publicados.');
         $assignment = AsignacionEvaluador::query()->where('id_oferta', $p->id_oferta)->findOrFail($asignacion);
         abort_unless(in_array($persona, [(int) $assignment->id_docente_titular, (int) $assignment->id_docente_suplente], true), 403, 'El docente no pertenece a la asignación.');
-        abort_if(Evaluacion::query()->where('id_postulacion', $p->id_postulacion)->where('id_asignacion_evaluador', $assignment->id_asignacion_evaluador)->exists(), 409, 'La calificación ya fue registrada.');
-        $evaluation = DB::transaction(function () use ($request, $p, $assignment, $persona, $data, $calculator): Evaluacion {
-            $evaluation = Evaluacion::query()->create([
-                'id_postulacion' => $p->id_postulacion,
-                'id_asignacion_evaluador' => $assignment->id_asignacion_evaluador,
-                'fecha_realizacion' => now(),
-                'calificacion' => $data['calificacion'],
-                'id_docente_calificador' => $persona,
-                'id_usuario_registro' => $request->user()->id_usuario,
-            ]);
-            $score = $calculator->paraPostulacion($p);
-            if ($score['completo']) {
-                $p->forceFill(['puntaje_examen' => $score['puntaje']])->save();
-            }
+        $evaluation = Evaluacion::query()->firstOrNew([
+            'id_postulacion' => $p->id_postulacion,
+            'id_asignacion_evaluador' => $assignment->id_asignacion_evaluador,
+        ]);
+        abort_if($evaluation->calificacion !== null, 409, 'La calificación ya fue registrada.');
+        $evidencePath = $request->file('evidencia_examen')?->store('evaluaciones', 'local');
+        try {
+            $evaluation = DB::transaction(function () use ($request, $p, $persona, $data, $calculator, $evaluation, $evidencePath): Evaluacion {
+                $evaluation->forceFill([
+                    'fecha_realizacion' => now(),
+                    'calificacion' => $data['calificacion'],
+                    'id_docente_calificador' => $persona,
+                    'id_usuario_registro' => $request->user()->id_usuario,
+                    ...($evidencePath ? ['evidencia_examen' => $evidencePath] : []),
+                ])->save();
+                $score = $calculator->paraPostulacion($p);
+                if ($score['completo']) {
+                    $p->forceFill(['puntaje_examen' => $score['puntaje']])->save();
+                }
 
-            return $evaluation;
-        });
+                return $evaluation;
+            });
+        } catch (\Throwable $exception) {
+            if ($evidencePath) {
+                Storage::disk('local')->delete($evidencePath);
+            }
+            throw $exception;
+        }
         $score = $calculator->paraPostulacion($p->fresh());
 
         return response()->json(['data' => ['id_evaluacion' => $evaluation->id_evaluacion, 'calificacion' => (float) $evaluation->calificacion,

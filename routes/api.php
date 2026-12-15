@@ -145,8 +145,11 @@ Route::middleware('auth:sanctum')->prefix('evaluaciones')->group(function (): vo
     Route::get('/asignaciones', [GestionEvaluacionesController::class, 'asignaciones']);
     Route::post('/asignaciones', [GestionEvaluacionesController::class, 'asignar']);
     Route::get('/mias', [GestionEvaluacionesController::class, 'mias']);
+    Route::post('/postulaciones/{postulacion}/asignaciones/{asignacion}/programacion', [GestionEvaluacionesController::class, 'programar'])
+        ->whereNumber('postulacion')->whereNumber('asignacion');
     Route::post('/postulaciones/{postulacion}/asignaciones/{asignacion}/calificacion', [GestionEvaluacionesController::class, 'calificar'])
         ->whereNumber('postulacion')->whereNumber('asignacion');
+    Route::get('/{evaluacion}/evidencia', [GestionEvaluacionesController::class, 'evidencia'])->whereNumber('evaluacion');
     Route::get('/avance', [GestionEvaluacionesController::class, 'avance']);
 });
 

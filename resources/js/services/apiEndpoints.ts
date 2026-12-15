@@ -66,6 +66,8 @@ export const enum ApiEndpoints {
   ASIGNACIONES_EVALUADOR = '/api/evaluaciones/asignaciones',
   EVALUACIONES_PROPIAS = '/api/evaluaciones/mias',
   EVALUACION_CALIFICAR = '/api/evaluaciones/postulaciones/:idPostulacion/asignaciones/:idAsignacion/calificacion',
+  EVALUACION_PROGRAMAR = '/api/evaluaciones/postulaciones/:idPostulacion/asignaciones/:idAsignacion/programacion',
+  EVALUACION_EVIDENCIA = '/api/evaluaciones/:idEvaluacion/evidencia',
   EVALUACIONES_AVANCE = '/api/evaluaciones/avance',
   RESULTADOS_PERMISOS = '/api/resultados/permisos',
   RESULTADOS_PROPIOS = '/api/resultados/mios',

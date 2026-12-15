@@ -14,8 +14,10 @@ import {
   listarEvaluacionesPropias,
   listarMeritos,
   listarOfertasEvaluacion,
+  programarEvaluacion,
   registrarCalificacion,
   registrarMeritos,
+  urlEvidenciaEvaluacion,
   urlFormularioMeritos,
 } from '../services/evaluacionesService';
 import type {
@@ -362,6 +364,8 @@ const EvaluacionesMiasPage = () => {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [puedeCalificar, setPuedeCalificar] = useState(false);
+  const [fechas, setFechas] = useState<Record<string, string>>({});
+  const [recarga, setRecarga] = useState(0);
   useEffect(() => {
     void Promise.all([listarEvaluacionesPropias(), consultarPermisosEvaluaciones()])
       .then(([evaluaciones, permisos]) => {
@@ -371,7 +375,7 @@ const EvaluacionesMiasPage = () => {
       .catch((e: unknown) =>
         setError(e instanceof Error ? e.message : 'Error al consultar asignaciones.'),
       );
-  }, []);
+  }, [recarga]);
   return (
     <main className="page-surface">
       <section className="w-full rounded-3xl card-surface p-7">
@@ -392,6 +396,7 @@ const EvaluacionesMiasPage = () => {
                 <thead>
                   <tr>
                     <th>Postulante habilitado</th>
+                    <th>Programación</th>
                     <th>Calificación</th>
                     <th>Acción</th>
                   </tr>
@@ -400,11 +405,37 @@ const EvaluacionesMiasPage = () => {
                   {group.postulantes.map((p) => (
                     <tr className="border-t border-line-default" key={p.id_postulacion}>
                       <td className="p-3">{p.postulante}</td>
-                      <td className="p-3">{p.calificacion ?? 'Pendiente'}</td>
+                      <td className="p-3">
+                        {p.fecha_programada
+                          ? new Date(p.fecha_programada).toLocaleString()
+                          : 'Sin programar'}
+                      </td>
+                      <td className="p-3">
+                        {p.calificacion ?? 'Pendiente'}
+                        {p.tiene_evidencia && p.id_evaluacion && (
+                          <a
+                            className="ml-2 text-link"
+                            href={urlEvidenciaEvaluacion(p.id_evaluacion)}
+                          >
+                            Ver evidencia
+                          </a>
+                        )}
+                      </td>
                       <td className="p-3">
                         {p.id_evaluacion ? (
-                          'Registrada'
-                        ) : puedeCalificar ? (
+                          p.calificacion !== null ? (
+                            'Registrada'
+                          ) : puedeCalificar ? (
+                            <Link
+                              className="text-link"
+                              to={`/evaluaciones/calificar/${p.id_postulacion}/${group.asignacion.id_asignacion_evaluador}`}
+                            >
+                              Registrar calificaciÃ³n
+                            </Link>
+                          ) : (
+                            'Programada'
+                          )
+                        ) : puedeCalificar && p.fecha_programada ? (
                           <Link
                             className="text-link"
                             to={`/evaluaciones/calificar/${p.id_postulacion}/${group.asignacion.id_asignacion_evaluador}`}
@@ -412,7 +443,49 @@ const EvaluacionesMiasPage = () => {
                             Registrar calificación
                           </Link>
                         ) : (
-                          'Pendiente'
+                          <div className="flex items-center gap-2">
+                            <input
+                              aria-label="Fecha programada"
+                              className="field-input"
+                              type="datetime-local"
+                              value={
+                                fechas[
+                                  `${p.id_postulacion}-${group.asignacion.id_asignacion_evaluador}`
+                                ] ?? ''
+                              }
+                              onChange={(event) =>
+                                setFechas((current) => ({
+                                  ...current,
+                                  [`${p.id_postulacion}-${group.asignacion.id_asignacion_evaluador}`]:
+                                    event.target.value,
+                                }))
+                              }
+                            />
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={() => {
+                                const key = `${p.id_postulacion}-${group.asignacion.id_asignacion_evaluador}`;
+                                const fecha = fechas[key];
+                                if (!fecha) return;
+                                void programarEvaluacion(
+                                  p.id_postulacion,
+                                  group.asignacion.id_asignacion_evaluador,
+                                  fecha,
+                                )
+                                  .then(() => setRecarga((current) => current + 1))
+                                  .catch((e: unknown) =>
+                                    setError(
+                                      e instanceof Error
+                                        ? e.message
+                                        : 'No se pudo programar la evaluación.',
+                                    ),
+                                  );
+                              }}
+                            >
+                              Programar
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -436,6 +509,7 @@ const CalificarPage = () => {
   const { idPostulacion, idAsignacion } = useParams();
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const [evidencia, setEvidencia] = useState<File>();
   const schema = z.object({ calificacion: z.coerce.number().min(0).max(100) });
   const {
     register,
@@ -446,7 +520,12 @@ const CalificarPage = () => {
   });
   const submit = async (data: { calificacion: number }) => {
     try {
-      await registrarCalificacion(Number(idPostulacion), Number(idAsignacion), data.calificacion);
+      await registrarCalificacion(
+        Number(idPostulacion),
+        Number(idAsignacion),
+        data.calificacion,
+        evidencia,
+      );
       navigate('/evaluaciones/mias');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar la calificación.');
@@ -475,6 +554,15 @@ const CalificarPage = () => {
             />
           </label>
           {errors.calificacion && <p className="feedback-error">{errors.calificacion.message}</p>}
+          <label className="field-label">
+            Evidencia digital del examen (PDF, JPG o PNG; opcional)
+            <input
+              className="field-input"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onChange={(event) => setEvidencia(event.target.files?.[0])}
+            />
+          </label>
           <button className="primary-button" disabled={isSubmitting} type="submit">
             Guardar calificación
           </button>

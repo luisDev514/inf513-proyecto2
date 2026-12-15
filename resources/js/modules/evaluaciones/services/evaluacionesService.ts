@@ -76,13 +76,32 @@ export const registrarCalificacion = async (
   idPostulacion: number,
   idAsignacion: number,
   calificacion: number,
+  evidencia?: File,
 ): Promise<void> => {
   const path = endpointConParametros(ApiEndpoints.EVALUACION_CALIFICAR, {
     idPostulacion,
     idAsignacion,
   });
-  await apiClient.post(path, { calificacion });
+  const data = new FormData();
+  data.append('calificacion', String(calificacion));
+  if (evidencia) data.append('evidencia_examen', evidencia);
+  await apiClient.post(path, data);
 };
+
+export const programarEvaluacion = async (
+  idPostulacion: number,
+  idAsignacion: number,
+  fechaProgramada: string,
+): Promise<void> => {
+  const path = endpointConParametros(ApiEndpoints.EVALUACION_PROGRAMAR, {
+    idPostulacion,
+    idAsignacion,
+  });
+  await apiClient.post(path, { fecha_programada: fechaProgramada });
+};
+
+export const urlEvidenciaEvaluacion = (idEvaluacion: number): string =>
+  conBaseDeAplicacion(endpointConParametros(ApiEndpoints.EVALUACION_EVIDENCIA, { idEvaluacion }));
 
 export const consultarAvance = async (
   page: number,
