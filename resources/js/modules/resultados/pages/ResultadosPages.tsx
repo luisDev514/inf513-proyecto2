@@ -14,6 +14,7 @@ import {
   listarOfertasResultado,
   publicarResultados,
   registrarDesignacion,
+  darDeBajaDesignacion,
 } from '../services/resultadosService';
 import type {
   DetalleOfertaResultado,
@@ -372,16 +373,20 @@ const DesignacionesPage = () => {
   const [page, setPage] = useState(1);
   const [last, setLast] = useState(1);
   const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [justificaciones, setJustificaciones] = useState<Record<number, string>>({});
+  const [puedeRegistrar, setPuedeRegistrar] = useState(false);
   useEffect(() => {
-    void listarDesignaciones(page)
-      .then((result) => {
+    void Promise.all([listarDesignaciones(page), consultarPermisosResultados()])
+      .then(([result, permisos]) => {
         setRows(result.data);
         setLast(result.meta?.last_page ?? result.last_page ?? 1);
+        setPuedeRegistrar(permisos.designar);
       })
       .catch((e: unknown) =>
         setError(e instanceof Error ? e.message : 'Error al consultar designaciones.'),
       );
-  }, [page]);
+  }, [page, refresh]);
   return (
     <main className="page-surface">
       <section className="w-full rounded-3xl card-surface p-7">
@@ -397,6 +402,7 @@ const DesignacionesPage = () => {
                 <th>Oferta</th>
                 <th>Resultado</th>
                 <th>Turno</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -406,6 +412,52 @@ const DesignacionesPage = () => {
                   <td className="p-3">{d.oferta}</td>
                   <td className="p-3">{d.puntaje_final ?? '—'}</td>
                   <td className="p-3">{d.turno ?? 'No aplica'}</td>
+                  <td className="p-3">
+                    {puedeRegistrar && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          className="field-input"
+                          aria-label={`Justificación para ${d.postulante}`}
+                          maxLength={2000}
+                          value={justificaciones[d.id_designacion] ?? ''}
+                          onChange={(event) =>
+                            setJustificaciones((current) => ({
+                              ...current,
+                              [d.id_designacion]: event.target.value,
+                            }))
+                          }
+                        />
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          disabled={(justificaciones[d.id_designacion] ?? '').trim().length < 10}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                '¿Dar de baja esta designación? La operación queda registrada.',
+                              )
+                            ) {
+                              return;
+                            }
+                            void darDeBajaDesignacion(
+                              d.id_designacion,
+                              justificaciones[d.id_designacion],
+                            )
+                              .then(() => setRefresh((current) => current + 1))
+                              .catch((e: unknown) =>
+                                setError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : 'No se pudo dar de baja la designación.',
+                                ),
+                              );
+                          }}
+                        >
+                          Dar de baja
+                        </button>
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

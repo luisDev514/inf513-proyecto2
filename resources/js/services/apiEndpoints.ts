@@ -77,6 +77,7 @@ export const enum ApiEndpoints {
   PUBLICAR_RESULTADOS_CONVOCATORIA = '/api/resultados/convocatorias/:idConvocatoria/publicar',
   FINALIZAR_PROCESO_CONVOCATORIA = '/api/resultados/convocatorias/:idConvocatoria/finalizar',
   DESIGNACIONES = '/api/resultados/designaciones',
+  DESIGNACION = '/api/resultados/designaciones/:idDesignacion',
   PROCESO_PERMISOS = '/api/proceso/permisos',
   PROCESO_CONVOCATORIAS = '/api/proceso/convocatorias',
   PROCESO_CONVOCATORIA = '/api/proceso/convocatorias/:convocatoria',

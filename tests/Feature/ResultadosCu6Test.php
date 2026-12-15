@@ -90,6 +90,25 @@ class ResultadosCu6Test extends TestCase
         $this->actingAs($sinPermiso, 'web')->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertForbidden();
     }
 
+    public function test_baja_logica_de_designacion_con_justificacion_y_usuario_responsable(): void
+    {
+        [, $offer] = $this->catedra(1);
+        $post = $this->postulacion($offer, 'Habilitado', 25, 70);
+        $this->actingAs($this->admin, 'web')->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertOk();
+        $this->postJson('/api/resultados/convocatorias/'.DB::table('Oferta_auxiliatura')->where('id_oferta', $offer)->value('id_convocatoria').'/publicar')
+            ->assertOk();
+        $id = $this->postJson('/api/resultados/designaciones', ['id_postulacion' => $post])->assertCreated()->json('data.id_designacion');
+
+        $this->deleteJson("/api/resultados/designaciones/{$id}", ['justificacion' => 'Corrección autorizada de la designación.'])
+            ->assertOk()->assertJsonPath('data.eliminado', true);
+        $this->assertDatabaseHas('Designacion', [
+            'id_designacion' => $id,
+            'eliminado' => true,
+            'id_usuario_eliminacion' => $this->admin->id_usuario,
+            'justificacion_eliminacion' => 'Corrección autorizada de la designación.',
+        ]);
+    }
+
     private function crearEsquema(): void
     {
         Schema::create('Persona', function (Blueprint $t): void {

@@ -66,6 +66,14 @@ export const registrarDesignacion = async (values: {
   await apiClient.post(ApiEndpoints.DESIGNACIONES, values);
 };
 
+export const darDeBajaDesignacion = async (
+  idDesignacion: number,
+  justificacion: string,
+): Promise<void> => {
+  const path = endpointConParametros(ApiEndpoints.DESIGNACION, { idDesignacion });
+  await apiClient.delete(path, { data: { justificacion } });
+};
+
 export const consultarResultadosPropios = async (
   page: number,
 ): Promise<

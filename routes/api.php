@@ -163,6 +163,7 @@ Route::middleware('auth:sanctum')->prefix('resultados')->group(function (): void
     Route::post('/convocatorias/{convocatoria}/finalizar', [GestionResultadosController::class, 'finalizar'])->whereNumber('convocatoria');
     Route::get('/designaciones', [GestionResultadosController::class, 'designaciones']);
     Route::post('/designaciones', [GestionResultadosController::class, 'asignar']);
+    Route::delete('/designaciones/{designacion}', [GestionResultadosController::class, 'eliminarDesignacion'])->whereNumber('designacion');
 });
 
 Route::middleware('auth:sanctum')->prefix('proceso')->group(function (): void {

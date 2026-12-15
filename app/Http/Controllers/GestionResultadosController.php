@@ -164,6 +164,26 @@ class GestionResultadosController extends Controller
         ]))], 201);
     }
 
+    public function eliminarDesignacion(Request $request, int $designacion)
+    {
+        Gate::authorize('privilege', ['Designaciones', 'Registrar']);
+        $data = $request->validate(['justificacion' => ['required', 'string', 'min:10', 'max:2000']]);
+        DB::transaction(function () use ($request, $designacion, $data): void {
+            $record = Designacion::query()->lockForUpdate()->findOrFail($designacion);
+            abort_if($record->eliminado, 409, 'La designación ya fue dada de baja.');
+            $convocatoria = $record->postulacion?->oferta?->convocatoria;
+            abort_if($convocatoria?->fecha_finalizacion, 409, 'El proceso ya fue finalizado.');
+            $record->forceFill([
+                'eliminado' => true,
+                'fecha_eliminacion' => now(),
+                'justificacion_eliminacion' => $data['justificacion'],
+                'id_usuario_eliminacion' => $request->user()->id_usuario,
+            ])->save();
+        });
+
+        return response()->json(['data' => ['id_designacion' => $designacion, 'eliminado' => true]]);
+    }
+
     public function finalizar(int $convocatoria)
     {
         Gate::authorize('privilege', ['Designaciones', 'Registrar']);
