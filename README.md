@@ -1,151 +1,144 @@
 # Sistema de Gestión de Auxiliares FICCT-UAGRM
 
-Base técnica monorepo para Laravel 12, PostgreSQL y una SPA independiente con React 18 y TypeScript.
-Esta fase prepara la infraestructura; no implementa casos de uso ni el modelo de datos aprobado.
+Aplicación web monorepo para administrar convocatorias de auxiliares, postulaciones, expedientes,
+evaluaciones, resultados y reportes. El backend es Laravel 12 con API REST y PostgreSQL; la interfaz
+es una SPA React 18 y TypeScript servida por Vite. La autenticación SPA usa sesiones y cookies
+Laravel Sanctum.
 
 ## Requisitos
 
-- PHP 8.3 o superior dentro de la rama 8.x, con Composer.
-- Extensión `pdo_pgsql` de PHP para conectar con PostgreSQL.
-- PostgreSQL.
-- Node.js 24.22.0 y npm.
 - Git.
+- PHP 8.3 o posterior dentro de la rama 8.x, Composer y la extensión `pdo_pgsql`.
+- PostgreSQL local, con permiso para crear el esquema en una base de desarrollo.
+- Node.js 24.22.0 y npm.
 
-## Instalación local
+## Clonar e instalar
 
-Desde la raíz del repositorio, ejecute:
+Desde una terminal en la carpeta donde desea guardar el proyecto:
 
 ```powershell
+git clone --branch dev --single-branch https://github.com/luisDev514/inf513-proyecto2.git proyecto2
+Set-Location proyecto2
 composer run setup
 ```
 
-El comando instala dependencias, crea `.env` a partir de `.env.example`, genera `APP_KEY`, instala
-las dependencias npm y compila la SPA. No ejecuta migraciones.
+`composer run setup` instala las dependencias PHP y npm, crea `.env` desde `.env.example` si aún no
+existe, genera `APP_KEY` y crea la compilación inicial. No conecta a PostgreSQL, ejecuta migraciones
+ni carga datos.
 
-Si prefiere ejecutar los pasos por separado:
+Edite `.env` y configure PostgreSQL local. Cree primero, mediante pgAdmin o `createdb`, una base de
+datos nueva y exclusiva para su desarrollo; no use la base remota de demostración ni una base que
+contenga datos que quiera conservar. Como mínimo, revise:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=auxiliares_desarrollo
+DB_USERNAME=<usuario_postgres_local>
+DB_PASSWORD=<contraseña_local>
+MAIL_MAILER=log
+```
+
+No comparta ni versione `.env`. Para una instalación manual en un clon nuevo, ejecute estos pasos
+en lugar del setup:
 
 ```powershell
 composer install
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 php artisan key:generate
 npm ci
 npm run build
 ```
 
-## PostgreSQL
+No vuelva a ejecutar `composer run setup` sobre una instalación existente: el comando vuelve a
+generar `APP_KEY`.
 
-Configure `.env` con una base PostgreSQL vac?a y credenciales con permiso para crear tablas,
-restricciones e identidades. La migraci?n Laravel crea el esquema completo desde cero; no importe
-el DDL de EA12 ni prepare tablas manualmente.
+## Crear el esquema y datos locales
+
+Con la base vacía ya creada y `.env` apuntando a ella:
 
 ```powershell
 php artisan migrate
 php artisan db:seed
 ```
 
-`DatabaseSeeder` agrega el rol fijo `Postulante`, requerido por el registro de CU1. No crea roles
-institucionales, usuarios ni privilegios. Para revertir el lote de esquema:
+`migrate` crea las tablas aprobadas. `db:seed` crea los datos base y, solo cuando `APP_ENV=local` o
+`testing`, ejecuta el seeder integral idempotente de demostración. Este agrega cuentas ficticias,
+roles y privilegios, convocatorias y expedientes; genera también el PDF ficticio en el almacenamiento
+local de Laravel. No borra tablas ni registros existentes. No ejecute `migrate:fresh` ni `db:wipe`
+salvo que haya confirmado que la base es descartable.
+
+Compruebe la conexión y migraciones si algo falla:
 
 ```powershell
-php artisan migrate:rollback --step=1
+php artisan migrate:status
 ```
 
-El rollback elimina las tablas creadas por esa migraci?n. Ejec?telo ?nicamente en una base de
-desarrollo o en una operaci?n de mantenimiento aprobada; no borre datos que deban conservarse.
+## Iniciar la aplicación
 
-## Ejecución
+Use dos terminales desde la raíz del repositorio. Mantenga ambos procesos activos durante el
+desarrollo:
 
-Inicie Laravel en una terminal:
+Terminal 1, Laravel:
 
 ```powershell
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Para trabajar con recarga en caliente, inicie Vite en otra terminal:
+Terminal 2, Vite con recarga en caliente:
 
 ```powershell
 npm run dev
 ```
 
-Abra `http://127.0.0.1:5173`. Vite entrega la SPA en la raíz y en las rutas de React; reenvía
-`/api`, `/login`, `/logout` y `/sanctum` a Laravel en el puerto 8000. El navegador envía Axios al
-mismo origen de la SPA y no realiza llamadas API cruzadas. Sanctum reconoce ambos puertos como
-dominios stateful; las cookies de sesión son host-only y pueden compartirse entre esos puertos.
-`CORS_ALLOWED_ORIGINS` enumera los orígenes locales permitidos, sin comodines, para las respuestas
-que requieran CORS. El flujo obtiene `/sanctum/csrf-cookie` antes de iniciar o cerrar sesión.
+Abra `http://127.0.0.1:8000/login`. Laravel detecta el marcador `public/spa/hot` de Vite y carga
+los módulos TypeScript actuales; los cambios en `.tsx` se reflejan al guardar. Si Vite no está
+ejecutándose, Laravel entrega la SPA compilada en `public/spa/`, que solo cambia al ejecutar
+`npm run build`. Para desarrollar interfaz, deje `npm run dev` activo.
 
-Para servir la compilación, detenga Vite y ejecute `npm run build`; Laravel usará
-`public/spa/index.html` y los recursos de `public/spa/assets/`.
+También puede abrir `http://127.0.0.1:5173/login`; Vite reenvía `/api`, `/login`, `/logout` y
+`/sanctum` a Laravel. Use siempre el mismo host (`127.0.0.1` o `localhost`) durante una sesión para
+que el navegador envíe las cookies de Sanctum correctamente.
 
-## API y autenticación
+El frontend solicita `/sanctum/csrf-cookie` antes de iniciar sesión. Laravel sirve la SPA bajo el
+mismo origen y mantiene separadas las respuestas JSON de `/api/*`.
 
-- La API se define en `routes/api.php` y usa el prefijo `/api`.
-- `GET /api/user` está protegido con `auth:sanctum` y responde 401 cuando no hay sesión.
-- `GET /sanctum/csrf-cookie` prepara la cookie CSRF.
-- El cliente Axios central se encuentra en `resources/js/services/api.ts`. Envía cookies y XSRF,
-  acepta JSON y normaliza errores 401, 403, 419, 422 y 500.
-- Sanctum usa el guard `web`, middleware stateful y cookies de sesión `HttpOnly`. En desarrollo las
-  cookies usan `SameSite=Lax`; en producción HTTPS se debe definir `SESSION_SECURE_COOKIE=true`.
+## Cuentas y escenarios de demostración
 
-- `POST /api/register` crea la solicitud de cuenta del postulante en estado `Pendiente`, sin aceptar
-  el rol ni el estado desde el navegador.
-- `POST /login` y `POST /logout` administran la sesión Sanctum con guard `web`; las cuentas solo
-  pueden iniciar sesión cuando están en estado `Habilitado`.
-- `GET /api/user` está protegido con `auth:sanctum` y responde 401 sin sesión.
-- Vite reenvía `/api`, `/login`, `/logout` y `/sanctum` a Laravel durante el desarrollo.
-- `GET /sanctum/csrf-cookie` prepara la cookie CSRF antes del inicio y cierre de sesión.
-- El cliente Axios central está en `resources/js/services/api.ts`; envía cookies y XSRF y normaliza
-  errores 401, 403, 419, 422 y 500.
-- Las cookies de sesión son `HttpOnly`, usan `SameSite=Lax` por defecto y se marcan `Secure` en
-  producción.
+Después de ejecutar `php artisan db:seed`, la [Guía de demostración](documentacion/GUIA_DE_DEMOSTRACION.md)
+contiene los nombres de usuario, la contraseña local común y los escenarios preparados para CU1–CU8.
+Las cuentas y los datos son ficticios y solo deben utilizarse en una base local descartable.
 
-### Acceso local de pruebas
+La recuperación de contraseña usa `MAIL_MAILER=log` por defecto. En local, revise
+`storage/logs/laravel.log` para encontrar la notificación de prueba. Para enviar correos reales,
+configure un transporte de correo en las variables `MAIL_*` del `.env`.
 
-Para preparar un usuario ya existente para verificar las pantallas administrativas, ejecute el
-comando siguiente en un entorno `APP_ENV=local`:
+## Pruebas y calidad
+
+Las pruebas de Laravel usan SQLite en memoria según `phpunit.xml`; no requieren la base PostgreSQL de
+desarrollo y no deben apuntarse a una base de demostración.
 
 ```powershell
-php artisan local:preparar-acceso-pruebas correo-del-usuario@ejemplo.test
-```
-
-El comando muestra los cambios previstos y pide confirmación antes de aplicarlos. Crea o reutiliza
-un rol local exclusivo para esa cuenta y asigna privilegios Allow necesarios para CU1 y los flujos
-actuales de CU2. No cambia contraseñas ni estado de cuenta, no modifica roles de otras cuentas y
-rechaza cuentas que no estén Habilitadas. No se ejecuta fuera de `APP_ENV=local`.
-
-La validación, habilitación o descarte de solicitudes y el registro administrativo de usuarios
-institucionales permanecen pendientes: las fuentes no determinan el perfil autorizado. Tampoco se
-implementa recuperación de contraseña porque el procedimiento no está definido.
-
-## Compilación, pruebas y calidad
-
-```powershell
-npm run build
+php artisan test --compact
 npm run typecheck
 npm run lint
 npm run format:check
 composer run format:check
-php artisan test
+npm run build
 ```
 
-Para aplicar formato:
+Para aplicar formato, use `npm run format` para TypeScript/React y `composer run format` para PHP.
 
-```powershell
-npm run format
-composer run format
-```
+## Documentación del proyecto
 
-Prettier formatea TypeScript, TSX, CSS, HTML, configuraciones y este README. ESLint analiza TypeScript
-y React. Laravel Pint aplica el preset Laravel a PHP. TypeScript utiliza `strict: true`.
-
-## Estructura de la SPA
-
-- HTML de entrada: `resources/spa/index.html`.
-- Código React y TypeScript: `resources/js/`.
-- Salida Vite: `public/spa/`.
-- Recursos compilados: `public/spa/assets/`.
-- Navegación: React Router con `BrowserRouter`.
-
-El fallback web excluye `/api/*`, `/sanctum/*`, `/spa/*`, rutas de salud y solicitudes que parecen
-recursos estáticos. Los errores de API, incluso rutas inexistentes solicitadas como HTML, se
-serializan como JSON 404.
+- [Guía de demostración local](documentacion/GUIA_DE_DEMOSTRACION.md): preparación y recorridos por
+  casos de uso.
+- [Estado y pendientes](documentacion/ESTADO_Y_PENDIENTES.md): cobertura conocida, verificaciones y
+  límites del modelo.
+- [Despliegue](documentacion/DESPLIEGUE.md): actualización de una instalación existente y
+  configuración de Apache/Nginx.
+- `AGENTS.md`: convenciones permanentes para desarrollo y modelos aprobados.

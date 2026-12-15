@@ -1,49 +1,126 @@
 # Guía de demostración local
 
-## Preparación y ejecución
+Esta guía prepara una instalación desde un clon nuevo y recorre los datos ficticios de CU1–CU8.
+Para una instalación existente, no repita migraciones ni vuelva a sembrar sin revisar antes su base.
 
-La base verificada es PostgreSQL `auxiliares_desarrollo` en `127.0.0.1:5432`, con `APP_ENV=local`. Para preparar los datos, ejecutar `php artisan db:seed`. El seeder integral es idempotente y se niega a funcionar fuera de `local`/`testing`; solo utiliza identidades reservadas `DEMO-*` y correos `*.demo@example.test`. No borra ni trunca datos. No se necesita migrar el esquema existente.
+## Requisitos previos
 
-Iniciar backend y frontend en terminales separadas:
+Instale Git, PHP 8.3 con `pdo_pgsql`, Composer, PostgreSQL, Node.js 24.22.0 y npm. La guía general
+de clonación, arquitectura y comandos está en el [README](../README.md).
 
-```sh
-php artisan serve
+## Clonar y preparar el entorno
+
+```powershell
+git clone --branch dev --single-branch https://github.com/luisDev514/inf513-proyecto2.git proyecto2
+Set-Location proyecto2
+composer run setup
+```
+
+El setup instala Composer/npm, crea `.env`, genera `APP_KEY` y compila la SPA. No migra ni conecta a
+la base de datos.
+
+Cree mediante pgAdmin o `createdb` una **base PostgreSQL local, nueva y exclusiva para desarrollo**.
+Edite `.env` con sus datos; no reutilice la base remota de demostración ni versione credenciales:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=auxiliares_desarrollo
+DB_USERNAME=<usuario_postgres_local>
+DB_PASSWORD=<contraseña_local>
+MAIL_MAILER=log
+```
+
+Desde la raíz del proyecto, cree el esquema y los escenarios:
+
+```powershell
+php artisan migrate
+php artisan db:seed
+```
+
+`db:seed` es idempotente: agrega o completa las filas reservadas para demostración y crea el PDF
+ficticio en `storage/app/private/demo/expediente.pdf`. No elimina datos existentes. `DatabaseSeeder`
+solo invoca los escenarios cuando `APP_ENV=local` o `testing`; revise `APP_ENV` y `DB_DATABASE`
+antes de ejecutarlo. No use `migrate:fresh` ni `db:wipe` en una base que quiera conservar.
+
+## Iniciar y entrar al sistema
+
+Abra dos terminales en la raíz del repo. Mantenga ambos procesos activos para recibir cambios de
+frontend sin recompilar:
+
+Terminal 1:
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Terminal 2:
+
+```powershell
 npm run dev
 ```
 
-Abrir `http://127.0.0.1:8000/login`.
+Abra `http://127.0.0.1:8000/login`. Con Vite activo, Laravel sirve los módulos fuente y HMR refleja
+los cambios al guardar. Si se detiene Vite, Laravel utiliza la última compilación de
+`public/spa/`; ejecute `npm run build` para actualizarla. También se puede usar `http://127.0.0.1:5173/login`,
+que reenvía las rutas API a Laravel. Mantenga el mismo hostname durante la sesión por las cookies de
+Sanctum.
 
-## Cuentas locales de demostración
+El formulario de inicio de sesión solicita **nombre de usuario** y contraseña. Todas las cuentas de
+la tabla son ficticias y comparten la contraseña local `DemoLocal2026!`:
 
-Todas las cuentas demostrativas usan la contraseña `DemoLocal2026!`. Son credenciales ficticias exclusivas del entorno local y no deben reutilizarse fuera de él.
+| Nombre de usuario  | Correo de acceso                | Rol                                                                   |
+| ------------------ | ------------------------------- | --------------------------------------------------------------------- |
+| `demo-admin`       | `admin.demo@example.test`       | Administrador de demostración; privilegios administrativos explícitos |
+| `demo-decano`      | `decano.demo@example.test`      | Seguimiento, auditoría y reportes                                     |
+| `demo-vicedecano`  | `vicedecano.demo@example.test`  | Gestión administrativa del proceso                                    |
+| `demo-evaluador`   | `evaluador.demo@example.test`   | Docente evaluador                                                     |
+| `demo-postulante`  | `postulante.demo@example.test`  | Postulante                                                            |
+| `demo-postulante2` | `postulante2.demo@example.test` | Postulante                                                            |
+| `demo-postulante3` | `postulante3.demo@example.test` | Postulante                                                            |
 
-| Usuario | Correo de acceso | Rol |
-|---|---|---|
-| Administrador | `admin.demo@example.test` | Administrador de demostración (50 privilegios administrativos explícitos) |
-| Decano | `decano.demo@example.test` | Decano de demostración (seguimiento, auditoría y reportes) |
-| Vicedecano | `vicedecano.demo@example.test` | Vicedecano de demostración (gestión del proceso) |
-| Evaluador | `evaluador.demo@example.test` | Evaluador de demostración (2 privilegios de evaluación) |
-| Postulante | `postulante.demo@example.test` | Postulante de demostración |
-| Postulante 2 | `postulante2.demo@example.test` | Postulante de demostración |
-| Postulante 3 | `postulante3.demo@example.test` | Postulante de demostración |
+Estas credenciales no deben usarse fuera del entorno local. Los postulantes y el evaluador ven solo
+las opciones habilitadas para sus privilegios; el menú no sustituye la autorización del backend.
+La matriz del administrador está en **Administración → Roles y privilegios**.
 
-El menú se construye por privilegios. La matriz se encuentra en **Administración → Roles y privilegios** cuando la cuenta tenga autorización. Las cuentas de postulante y evaluador no tienen privilegios administrativos.
+## Recorridos de demostración
 
-## Escenarios CU1–CU8
+- **CU1 — Usuarios:** en **Administración → Docentes**, registrar o editar un docente; después,
+  crear una cuenta institucional desde **Usuarios → Nuevo usuario**. La recuperación de contraseña
+  está enlazada desde login; con `MAIL_MAILER=log`, el mensaje de prueba queda en
+  `storage/logs/laravel.log`.
+- **CU2 — Parámetros:** revisar carreras y materias, aulas, turnos, tipos de laboratorio, áreas,
+  tipos documentales, requisitos y ofertas. Las convocatorias 901–903 muestran estados diferentes.
+- **CU3 — Postulaciones:** entrar como `demo-postulante`; en **Postulaciones → Ofertas disponibles**,
+  consultar ofertas abiertas y revisar postulaciones y documentos propios.
+- **CU4 — Requisitos:** entrar como `demo-vicedecano`; revisar una postulación observada con plazo
+  vigente, otra rechazada y postulaciones pendientes.
+- **CU5 — Méritos y evaluaciones:** entrar como `demo-vicedecano` para consultar méritos y
+  asignaciones; como `demo-evaluador`, consultar sus evaluaciones. Las postulaciones de la
+  convocatoria abierta empiezan pendientes de habilitación, así que el backend no las deja calificar
+  hasta que el responsable complete CU4. La demo histórica 903 ya tiene sus evaluaciones registradas.
+- **CU6 — Resultados y plazas:** la convocatoria histórica 903 incluye un empate sin resolución
+  automática, una designación y plazas vacantes.
+- **CU7 — Seguimiento y auditoría:** entrar como `demo-decano` para consultar el avance del proceso,
+  auditorías y responsables registrados.
+- **CU8 — Reportes:** como `demo-decano`, abrir **Control y seguimiento → Reportes y estadísticas**
+  y filtrar por convocatoria u oferta.
 
-- **CU1:** desde **Administración → Docentes** registrar/editar docentes; luego **Administración → Usuarios → Nuevo usuario** vincula una cuenta institucional con un docente existente. La recuperación de contraseña depende de la configuración del mailer; el mailer local actual registra mensajes en el log.
-- **CU2:** carrera/materia, aula, turno, tipo de laboratorio, área, tipo documental, requisito y ofertas de Cátedra y Sala de Cómputo. En el detalle, iniciar evaluación se habilita cuando vencen el periodo de postulación y la fecha de inicio configurada.
-- **CU3:** **Postulaciones → Ofertas disponibles** muestra la convocatoria abierta 901; como postulante se revisan sus expedientes y postulaciones.
-- **CU4:** **Postulaciones → Revisión** muestra una postulación observada con subsanación vigente, una rechazada y postulaciones pendientes.
-- **CU5:** existen asignaciones a evaluador y puntajes de méritos; una oferta de Sala de Cómputo conserva una evaluación pendiente.
-- **CU6:** la convocatoria histórica 903 presenta un empate pendiente de resolución externa en una oferta y una designación en otra oferta sin empate; también hay plazas vacantes.
-- **CU7:** **Control y seguimiento** muestra convocatorias y auditorías de los datos demo.
-- **CU8:** **Reportes y estadísticas** presenta los registros por convocatoria y oferta.
+Los datos relativos a fechas se regeneran con `now()` al sembrar. La convocatoria 901 es publicada y
+abierta; la 902 está en evaluación y conserva un plazo de subsanación vigente; la 903 es histórica y
+finalizada.
 
-Convocatorias demo: 901 (publicada y abierta, fechas relativas), 902 (en evaluación y con plazo de subsanación vigente) y 903 (histórica, publicada y finalizada). Se conservan datos locales previos fuera de las claves demo reservadas.
+## Datos incluidos y límites
 
-## Datos y limitaciones
+El seeder prepara 7 cuentas, 1 docente, 3 postulantes, 3 convocatorias, 5 ofertas, 8 postulaciones,
+13 documentos, 5 evaluaciones, 4 auditorías y 1 designación. Repetir `db:seed` mantiene estables las
+filas demo. Los PDF no contienen información personal; los escenarios y usuarios son ficticios.
 
-La preparación crea 7 cuentas demo, 1 docente, 3 postulantes, 3 convocatorias demo, 5 ofertas, 8 postulaciones, 13 documentos ficticios, 5 evaluaciones, 4 auditorías y 1 designación. La repetición de `db:seed` mantuvo estables las cantidades. Los archivos son PDFs ficticios sin datos personales.
-
-La cuenta docente, convocatorias y expedientes son ficticios, no registros institucionales. V11 no define entidad independiente de Laboratorio ni entidad persistida de ranking. La resolución de empates es externa y manual. Para envío real de correo se requiere configurar `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` y `MAIL_FROM_ADDRESS`.
+V11 no define una entidad de laboratorio independiente ni filas persistidas de ranking. La
+resolución de empates permanece manual y externa. El mailer local no envía correo real. Para usar un
+transporte real configure `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_ENCRYPTION` y `MAIL_FROM_ADDRESS` en `.env`.
