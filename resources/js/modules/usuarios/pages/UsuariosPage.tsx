@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Pagination } from '../../../components/Pagination';
 import {
   consultarUsuario,
@@ -12,6 +12,8 @@ import { UsuariosTable } from '../components/UsuariosTable';
 
 const UsuariosPage = () => {
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const usuarioSolicitado = searchParams.get('detalle');
   const [usuarios, setUsuarios] = useState<UsuarioGestionado[]>([]);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -67,6 +69,15 @@ const UsuariosPage = () => {
     const estado = location.state as { mensaje?: string } | null;
     if (estado?.mensaje) setMensaje(estado.mensaje);
   }, [location.state]);
+
+  useEffect(() => {
+    if (!usuarioSolicitado || !permisos?.consultar) return;
+    void consultarUsuario(usuarioSolicitado)
+      .then(setDetalle)
+      .catch((error: unknown) =>
+        setMensaje(error instanceof Error ? error.message : 'No fue posible consultar el usuario.'),
+      );
+  }, [permisos?.consultar, usuarioSolicitado]);
 
   return (
     <main className="page-surface">

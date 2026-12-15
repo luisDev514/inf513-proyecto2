@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../services/api';
 import { OfertaForm } from '../components/OfertaForm';
 import { valoresDeOferta, valoresVacios } from '../ofertaFormulario';
@@ -22,7 +22,9 @@ import type {
 
 const OfertasConvocatoriaPage = () => {
   const { idConvocatoria } = useParams<{ idConvocatoria: string }>();
+  const [searchParams] = useSearchParams();
   const idConvocatoriaNumero = Number(idConvocatoria);
+  const ofertaSolicitada = Number(searchParams.get('oferta'));
   const [permisos, setPermisos] = useState<PermisosOfertas | null>(null);
   const [ofertas, setOfertas] = useState<OfertaConvocatoria[]>([]);
   const [catalogos, setCatalogos] = useState<CatalogosOferta | null>(null);
@@ -85,6 +87,15 @@ const OfertasConvocatoriaPage = () => {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (!permisos?.consultar || !Number.isInteger(ofertaSolicitada) || ofertaSolicitada < 1) return;
+    void consultarOferta(idConvocatoriaNumero, ofertaSolicitada)
+      .then(setDetalle)
+      .catch((error: unknown) =>
+        setMensaje(error instanceof Error ? error.message : 'No fue posible consultar la oferta.'),
+      );
+  }, [idConvocatoriaNumero, ofertaSolicitada, permisos?.consultar]);
 
   const verOferta = async (oferta: OfertaConvocatoria): Promise<void> => {
     try {

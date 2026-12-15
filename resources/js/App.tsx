@@ -56,6 +56,7 @@ import { MateriasCarreraPage } from './modules/carreras';
 import { RolesPrivilegiosPage } from './modules/roles';
 import { CatalogosPage } from './modules/catalogos';
 import { ConvocatoriaContextPage } from './modules/convocatorias';
+import { BusquedaGlobalPage } from './modules/busqueda';
 
 const App = () => {
   return (
@@ -66,6 +67,7 @@ const App = () => {
       <Route element={<SolicitarRecuperacionPage />} path="/recuperar-contrasena" />
       <Route element={<RestablecerContrasenaPage />} path="/restablecer-contrasena" />
       <Route element={<NavegacionModulos />}>
+        <Route element={<BusquedaGlobalPage />} path="/buscar" />
         <Route element={<AccountPage />} path="/cuenta" />
         <Route element={<UsuariosPage />} path="/usuarios" />
         <Route element={<RolesPrivilegiosPage />} path="/roles-privilegios" />

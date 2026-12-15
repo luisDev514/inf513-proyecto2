@@ -6,6 +6,8 @@ export const enum ApiEndpoints {
   INICIAR_SESION = '/login',
   CERRAR_SESION = '/logout',
   USUARIO_AUTENTICADO = '/api/user',
+  PERMISOS_NAVEGACION = '/api/navegacion/permisos',
+  BUSQUEDA_GLOBAL = '/api/busqueda-global',
   USUARIOS = '/api/usuarios',
   USUARIOS_PERMISOS = '/api/usuarios/permisos',
   DOCENTES = '/api/usuarios/docentes',

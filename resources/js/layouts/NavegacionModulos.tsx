@@ -13,6 +13,7 @@ import { consultarPermisosProceso } from '../modules/proceso';
 import { consultarPermisosReportes } from '../modules/reportes';
 import { apiClient } from '../services/api';
 import { ApiEndpoints } from '../services/apiEndpoints';
+import { BusquedaGlobalForm } from '../modules/busqueda';
 
 interface ItemNavegacion {
   etiqueta: string;
@@ -337,6 +338,7 @@ const NavegacionModulos = () => {
                 <option value="children">Niños</option>
               </select>
             </label>
+            {usuario && <BusquedaGlobalForm />}
             <label className="flex items-center gap-2 text-sm">
               <span className="text-secondary">Tamaño de texto</span>
               <select

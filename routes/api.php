@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdministracionUsuariosController;
 use App\Http\Controllers\AuthenticatedUserController;
+use App\Http\Controllers\BusquedaGlobalController;
 use App\Http\Controllers\CatalogosAdministrativosController;
 use App\Http\Controllers\GestionCarrerasController;
 use App\Http\Controllers\GestionCatalogosCu2Controller;
@@ -15,6 +16,7 @@ use App\Http\Controllers\GestionResultadosController;
 use App\Http\Controllers\GestionRolesPrivilegiosController;
 use App\Http\Controllers\GestionTurnosController;
 use App\Http\Controllers\PasswordRecoveryController;
+use App\Http\Controllers\PermisosNavegacionController;
 use App\Http\Controllers\PublicarConvocatoriaController;
 use App\Http\Controllers\RegisterApplicantController;
 use App\Http\Controllers\ReportesCu8Controller;
@@ -26,6 +28,8 @@ Route::post('/forgot-password', [PasswordRecoveryController::class, 'solicitar']
 Route::post('/reset-password', [PasswordRecoveryController::class, 'restablecer'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->get('/user', AuthenticatedUserController::class);
+Route::middleware('auth:sanctum')->get('/navegacion/permisos', PermisosNavegacionController::class);
+Route::middleware('auth:sanctum')->get('/busqueda-global', [BusquedaGlobalController::class, 'buscar']);
 
 Route::middleware('auth:sanctum')->prefix('roles')->group(function (): void {
     Route::get('/permisos', [GestionRolesPrivilegiosController::class, 'permisos']);

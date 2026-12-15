@@ -68,7 +68,7 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 
 - Completar una revisión visual de los flujos con las cuentas y escenarios locales de demostración.
 - Revisar accesibilidad integral; se agregó al layout el control de tamaño de texto Normal/Grande/Muy grande, persistente por navegador.
-- Añadir búsqueda global; Reportes ofrece estadísticas, pero no sustituye una búsqueda global ni un tablero de inicio.
+- Implementar el dashboard analítico de inicio; Reportes conserva los reportes y estadísticas del CU8.
 - Completar y revisar los entregables PUDS pendientes (especificaciones textuales de CU, diagrama general, paquetes/despliegue y manuales/informe según la rúbrica). Los diagramas actuales se describen como preliminares en `documentacion/modelos/README.md`.
 
 ## 6. Próximos pasos
@@ -76,6 +76,13 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 1. Confirmar en R05 la transición de cancelación implementada, sin alterar V11.
 2. Definir con aprobación del modelo cómo cubrir auditorías y métricas de acceso/visitas no soportadas por V11.
 3. Completar las verificaciones visuales y los entregables académicos que exija la rúbrica.
+
+### Búsqueda global implementada
+
+- Disponible desde el encabezado autenticado y la página `/buscar`; normaliza espacios, exige 2–100 caracteres, agrupa resultados por entidad, limita la vista inicial a cinco por grupo y permite ver más con paginación de 15.
+- Busca usuarios por nombres, apellidos y nombre de usuario; docentes por nombres y apellidos; carreras por nombre; materias por código y nombre; áreas, aulas, tipos de laboratorio y documentales por nombre; requisitos por nombre/descripción; convocatorias por número, gestión y estado; ofertas por materia/laboratorio y convocatoria; turnos por aula; y postulaciones propias o visibles para revisión por persona, oferta y estado.
+- Excluye correos, teléfonos, documentos de identidad, contraseñas, documentos de expediente, notas, resultados y auditorías. Los postulantes solo reciben sus postulaciones y ofertas publicadas abiertas en las que todavía no postularon.
+- Cada grupo se filtra en el backend con sus privilegios efectivos. Se usan consultas `whereLike` de Laravel para que el motor aplique la sintaxis correspondiente; las pruebas Feature ejecutan contra SQLite y la configuración de aplicación usa PostgreSQL.
 
 ## 7. Verificación funcional de requisitos (2026-11-30)
 
