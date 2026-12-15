@@ -10,6 +10,7 @@
         try {
           const savedTheme = localStorage.getItem('auxiliatorias-theme');
           const savedPalette = localStorage.getItem('auxiliatorias-palette');
+          const savedFontScale = localStorage.getItem('auxiliatorias-font-scale');
           root.dataset.theme =
             savedTheme === 'day' || savedTheme === 'night'
               ? savedTheme
@@ -18,11 +19,16 @@
                 : 'day';
           root.dataset.palette =
             savedPalette === 'adults' || savedPalette === 'children' ? savedPalette : 'classic';
+          root.dataset.fontScale =
+            savedFontScale === '112' || savedFontScale === '125' ? savedFontScale : '100';
+          root.style.fontSize = `${root.dataset.fontScale}%`;
         } catch {
           root.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches
             ? 'night'
             : 'day';
           root.dataset.palette = 'classic';
+          root.dataset.fontScale = '100';
+          root.style.fontSize = '100%';
         }
       })();
     </script>

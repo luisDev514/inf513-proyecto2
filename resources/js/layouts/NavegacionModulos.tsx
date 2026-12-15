@@ -35,6 +35,7 @@ interface PermisoCatalogo {
 type PermisosCatalogos = Record<string, PermisoCatalogo>;
 type TemaIluminacion = 'day' | 'night';
 type EstiloVisual = 'classic' | 'adults' | 'children';
+type EscalaTexto = 100 | 112 | 125;
 
 const leerTemaInicial = (): TemaIluminacion =>
   document.documentElement.dataset.theme === 'night' ? 'night' : 'day';
@@ -42,6 +43,11 @@ const leerTemaInicial = (): TemaIluminacion =>
 const leerEstiloInicial = (): EstiloVisual => {
   const estilo = document.documentElement.dataset.palette;
   return estilo === 'adults' || estilo === 'children' ? estilo : 'classic';
+};
+
+const leerEscalaInicial = (): EscalaTexto => {
+  const escala = Number(document.documentElement.dataset.fontScale);
+  return escala === 112 || escala === 125 ? escala : 100;
 };
 
 const NavegacionModulos = () => {
@@ -52,6 +58,7 @@ const NavegacionModulos = () => {
   const [cargandoUsuario, setCargandoUsuario] = useState(true);
   const [tema, setTema] = useState<TemaIluminacion>(leerTemaInicial);
   const [estilo, setEstilo] = useState<EstiloVisual>(leerEstiloInicial);
+  const [escalaTexto, setEscalaTexto] = useState<EscalaTexto>(leerEscalaInicial);
 
   useEffect(() => {
     let activo = true;
@@ -263,6 +270,17 @@ const NavegacionModulos = () => {
     }
   };
 
+  const cambiarEscalaTexto = (nuevaEscala: EscalaTexto): void => {
+    document.documentElement.dataset.fontScale = String(nuevaEscala);
+    document.documentElement.style.fontSize = `${nuevaEscala}%`;
+    setEscalaTexto(nuevaEscala);
+    try {
+      localStorage.setItem('auxiliatorias-font-scale', String(nuevaEscala));
+    } catch {
+      // La preferencia se mantiene activa durante esta sesión.
+    }
+  };
+
   return (
     <div className="min-h-screen bg-surface-page text-content-primary">
       <header className="border-b border-line-default bg-surface-card">
@@ -317,6 +335,19 @@ const NavegacionModulos = () => {
                 <option value="classic">Clásico</option>
                 <option value="adults">Adultos</option>
                 <option value="children">Niños</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-secondary">Tamaño de texto</span>
+              <select
+                aria-label="Tamaño de texto"
+                className="field-input min-h-10 w-auto py-1"
+                onChange={(event) => cambiarEscalaTexto(Number(event.target.value) as EscalaTexto)}
+                value={escalaTexto}
+              >
+                <option value={100}>Normal</option>
+                <option value={112}>Grande</option>
+                <option value={125}>Muy grande</option>
               </select>
             </label>
             {usuario && (
