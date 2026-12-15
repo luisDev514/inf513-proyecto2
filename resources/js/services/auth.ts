@@ -1,4 +1,10 @@
-import type { AuthUser, LoginFormValues, RegistrationFormValues, RestablecerContrasenaValues, SolicitarRecuperacionValues } from '../features/auth/schemas';
+import type {
+  AuthUser,
+  LoginFormValues,
+  RegistrationFormValues,
+  RestablecerContrasenaValues,
+  SolicitarRecuperacionValues,
+} from '../features/auth/schemas';
 import { apiClient, initializeCsrf } from './api';
 import { ApiEndpoints } from './apiEndpoints';
 
@@ -9,6 +15,8 @@ interface UserResponse {
 interface MessageResponse {
   message: string;
 }
+
+let solicitudUsuarioActual: Promise<AuthUser> | null = null;
 
 export async function registerApplicant(values: RegistrationFormValues): Promise<MessageResponse> {
   await initializeCsrf();
@@ -27,19 +35,46 @@ export async function login(values: LoginFormValues): Promise<AuthUser> {
 }
 
 export async function solicitarRecuperacion(values: SolicitarRecuperacionValues): Promise<string> {
-  const { data } = await apiClient.post<MessageResponse>(ApiEndpoints.SOLICITAR_RECUPERACION, values);
+  const { data } = await apiClient.post<MessageResponse>(
+    ApiEndpoints.SOLICITAR_RECUPERACION,
+    values,
+  );
   return data.message;
 }
 
-export async function restablecerContrasena(values: RestablecerContrasenaValues & { correo_acceso: string; token: string }): Promise<string> {
-  const { data } = await apiClient.post<MessageResponse>(ApiEndpoints.RESTABLECER_CONTRASENA, values);
+export async function restablecerContrasena(
+  values: RestablecerContrasenaValues & { correo_acceso: string; token: string },
+): Promise<string> {
+  const { data } = await apiClient.post<MessageResponse>(
+    ApiEndpoints.RESTABLECER_CONTRASENA,
+    values,
+  );
   return data.message;
 }
 
-export async function getCurrentUser(signal?: AbortSignal): Promise<AuthUser> {
-  const { data } = await apiClient.get<UserResponse>(ApiEndpoints.USUARIO_AUTENTICADO, { signal });
+export function getCurrentUser(signal?: AbortSignal): Promise<AuthUser> {
+  if (signal) {
+    return apiClient
+      .get<UserResponse>(ApiEndpoints.USUARIO_AUTENTICADO, { signal })
+      .then(({ data }) => data.data);
+  }
 
-  return data.data;
+  if (!solicitudUsuarioActual) {
+    solicitudUsuarioActual = apiClient
+      .get<UserResponse>(ApiEndpoints.USUARIO_AUTENTICADO)
+      .then(({ data }) => data.data);
+
+    void solicitudUsuarioActual.then(
+      () => {
+        solicitudUsuarioActual = null;
+      },
+      () => {
+        solicitudUsuarioActual = null;
+      },
+    );
+  }
+
+  return solicitudUsuarioActual;
 }
 
 export async function logout(): Promise<void> {

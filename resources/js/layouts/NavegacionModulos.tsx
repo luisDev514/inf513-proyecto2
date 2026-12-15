@@ -2,15 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout } from '../services/auth';
 import type { AuthUser } from '../features/auth/schemas';
-import { obtenerPermisosUsuarios } from '../modules/usuarios';
-import { obtenerPermisosCarreras } from '../modules/carreras';
-import { obtenerPermisosConvocatoria } from '../modules/convocatorias';
-import { obtenerPermisosTurnos } from '../modules/turnos';
-import { obtenerPermisosMisPostulaciones } from '../modules/postulaciones';
-import { consultarPermisosEvaluaciones } from '../modules/evaluaciones';
-import { consultarPermisosResultados } from '../modules/resultados';
-import { consultarPermisosProceso } from '../modules/proceso';
-import { consultarPermisosReportes } from '../modules/reportes';
 import { apiClient } from '../services/api';
 import { ApiEndpoints } from '../services/apiEndpoints';
 import { BusquedaGlobalForm } from '../modules/busqueda';
@@ -24,16 +15,14 @@ interface GrupoNavegacion {
   etiqueta: string;
   items: ItemNavegacion[];
 }
-interface PermisosRoles {
-  listar: boolean;
-  editar: boolean;
+interface RespuestaPermisosNavegacion {
+  privilegios: Record<string, Record<string, boolean>>;
+  es_docente: boolean;
 }
-interface PermisoCatalogo {
-  listar: boolean;
-  registrar: boolean;
-  editar: boolean;
+export interface ContextoNavegacion {
+  usuario: AuthUser | null;
+  cargandoUsuario: boolean;
 }
-type PermisosCatalogos = Record<string, PermisoCatalogo>;
 type TemaIluminacion = 'day' | 'night';
 type EstiloVisual = 'classic' | 'adults' | 'children';
 type EscalaTexto = 100 | 112 | 125;
@@ -68,95 +57,80 @@ const NavegacionModulos = () => {
         const usuarioActual = await getCurrentUser();
         if (!activo) return;
         setUsuario(usuarioActual);
-        const [
-          usuarios,
-          carreras,
-          convocatorias,
-          turnos,
-          postulaciones,
-          evaluaciones,
-          resultados,
-          proceso,
-          reportes,
-          roles,
-          catalogos,
-        ] = await Promise.all([
-          obtenerPermisosUsuarios(),
-          obtenerPermisosCarreras(),
-          obtenerPermisosConvocatoria(),
-          obtenerPermisosTurnos(),
-          obtenerPermisosMisPostulaciones(),
-          consultarPermisosEvaluaciones(),
-          consultarPermisosResultados(),
-          consultarPermisosProceso(),
-          consultarPermisosReportes(),
-          apiClient
-            .get<{ data: PermisosRoles }>(ApiEndpoints.ROLES_PERMISOS)
-            .then(({ data }) => data.data),
-          apiClient
-            .get<{ data: PermisosCatalogos }>(ApiEndpoints.CATALOGOS_PERMISOS)
-            .then(({ data }) => data.data),
-        ]);
+        const { data: respuestaPermisos } = await apiClient.get<{
+          data: RespuestaPermisosNavegacion;
+        }>(ApiEndpoints.PERMISOS_NAVEGACION);
         if (!activo) return;
+        const permisos = respuestaPermisos.data.privilegios;
+        const puede = (funcionalidad: string, accion: string): boolean =>
+          permisos[funcionalidad]?.[accion] === true;
         setGrupos([
           { etiqueta: 'GENERAL', items: [{ etiqueta: 'Inicio', ruta: '/cuenta', visible: true }] },
           {
             etiqueta: 'ADMINISTRACIÓN',
             items: [
-              { etiqueta: 'Usuarios', ruta: '/usuarios', visible: usuarios.listar },
-              { etiqueta: 'Docentes', ruta: '/usuarios/docentes', visible: usuarios.docentes },
+              { etiqueta: 'Usuarios', ruta: '/usuarios', visible: puede('Usuarios', 'Listar') },
+              {
+                etiqueta: 'Docentes',
+                ruta: '/usuarios/docentes',
+                visible: puede('Usuarios', 'Listar') || puede('Usuarios', 'Registrar'),
+              },
               {
                 etiqueta: 'Roles y privilegios',
                 ruta: '/roles-privilegios',
-                visible: roles.listar,
+                visible: puede('Roles', 'Listar'),
               },
             ],
           },
           {
             etiqueta: 'CATÁLOGOS',
             items: [
-              { etiqueta: 'Carreras', ruta: '/carreras', visible: carreras.listar },
+              { etiqueta: 'Carreras', ruta: '/carreras', visible: puede('Carreras', 'Listar') },
               {
                 etiqueta: 'Materias',
                 ruta: '/catalogos/materias',
-                visible: Boolean(catalogos.materias?.listar),
+                visible: puede('Materias', 'Listar'),
               },
               {
                 etiqueta: 'Aulas',
                 ruta: '/catalogos/aulas',
-                visible: Boolean(catalogos.aulas?.listar),
+                visible: puede('Aulas', 'Listar'),
               },
               {
                 etiqueta: 'Tipos de laboratorio',
                 ruta: '/catalogos/tipos-laboratorio',
-                visible: Boolean(catalogos['tipos-laboratorio']?.listar),
+                visible: puede('TiposLaboratorio', 'Listar'),
               },
-              { etiqueta: 'Turnos', ruta: '/turnos', visible: turnos.listar },
+              { etiqueta: 'Turnos', ruta: '/turnos', visible: puede('Convocatorias', 'Listar') },
               {
                 etiqueta: 'Áreas de conocimiento',
                 ruta: '/areas-conocimiento',
-                visible: Boolean(catalogos['areas-conocimiento']?.listar),
+                visible: puede('AreasConocimiento', 'Listar'),
               },
               {
                 etiqueta: 'Tipos documentales',
                 ruta: '/catalogos/tipos-documentales',
-                visible: Boolean(catalogos['tipos-documentales']?.listar),
+                visible: puede('TiposDocumentales', 'Listar'),
               },
               {
                 etiqueta: 'Requisitos',
                 ruta: '/gestion-requisitos',
-                visible: convocatorias.listar,
+                visible: puede('Convocatorias', 'Listar'),
               },
             ],
           },
           {
             etiqueta: 'CONVOCATORIAS',
             items: [
-              { etiqueta: 'Convocatorias', ruta: '/convocatorias', visible: convocatorias.listar },
+              {
+                etiqueta: 'Convocatorias',
+                ruta: '/convocatorias',
+                visible: puede('Convocatorias', 'Listar'),
+              },
               {
                 etiqueta: 'Ofertas de auxiliatura',
                 ruta: '/gestion-ofertas',
-                visible: convocatorias.listar,
+                visible: puede('Convocatorias', 'Listar'),
               },
             ],
           },
@@ -166,17 +140,17 @@ const NavegacionModulos = () => {
               {
                 etiqueta: 'Revisión de postulaciones',
                 ruta: '/postulaciones/gestion',
-                visible: Boolean(postulaciones.validar),
+                visible: puede('Postulaciones', 'Validar'),
               },
               {
                 etiqueta: 'Ofertas disponibles',
                 ruta: '/postulaciones/ofertas',
-                visible: postulaciones.ofertas,
+                visible: puede('Postulaciones', 'Listar'),
               },
               {
                 etiqueta: 'Mis postulaciones',
                 ruta: '/mis-postulaciones',
-                visible: postulaciones.listar,
+                visible: puede('Postulaciones', 'Listar'),
               },
             ],
           },
@@ -186,51 +160,63 @@ const NavegacionModulos = () => {
               {
                 etiqueta: 'Evaluaciones y avance',
                 ruta: '/evaluaciones/avance',
-                visible: evaluaciones.listar,
+                visible: puede('Evaluaciones', 'Listar'),
               },
               {
                 etiqueta: 'Registro de méritos',
                 ruta: '/evaluaciones/meritos',
-                visible: evaluaciones.meritos,
+                visible: puede('Meritos', 'Listar'),
               },
               {
                 etiqueta: 'Asignación de evaluadores',
                 ruta: '/evaluaciones/asignaciones',
-                visible: evaluaciones.asignar || evaluaciones.listar,
+                visible: puede('Evaluaciones', 'Asignar') || puede('Evaluaciones', 'Listar'),
               },
               {
                 etiqueta: 'Mis evaluaciones',
                 ruta: '/evaluaciones/mias',
-                visible: evaluaciones.evaluador,
+                visible: respuestaPermisos.data.es_docente && puede('Evaluaciones', 'Listar'),
               },
             ],
           },
           {
             etiqueta: 'RESULTADOS',
             items: [
-              { etiqueta: 'Resultados y ranking', ruta: '/resultados', visible: resultados.listar },
+              {
+                etiqueta: 'Resultados y ranking',
+                ruta: '/resultados',
+                visible: puede('Resultados', 'Listar'),
+              },
               {
                 etiqueta: 'Designaciones',
                 ruta: '/resultados/designaciones',
-                visible: resultados.designaciones,
+                visible: puede('Designaciones', 'Listar'),
               },
               {
                 etiqueta: 'Mis resultados',
                 ruta: '/mis-resultados',
-                visible: postulaciones.listar,
+                visible: puede('Postulaciones', 'Listar'),
               },
             ],
           },
           {
             etiqueta: 'CONTROL Y SEGUIMIENTO',
             items: [
-              { etiqueta: 'Seguimiento del proceso', ruta: '/proceso', visible: proceso.proceso },
+              {
+                etiqueta: 'Seguimiento del proceso',
+                ruta: '/proceso',
+                visible: puede('Proceso', 'Listar'),
+              },
               {
                 etiqueta: 'Auditoría de calificaciones',
                 ruta: '/auditoria-calificaciones',
-                visible: proceso.auditoria,
+                visible: puede('Auditoria', 'Listar'),
               },
-              { etiqueta: 'Reportes y estadísticas', ruta: '/reportes', visible: reportes },
+              {
+                etiqueta: 'Reportes y estadísticas',
+                ruta: '/reportes',
+                visible: puede('Reportes', 'Listar'),
+              },
             ],
           },
         ]);
@@ -419,7 +405,7 @@ const NavegacionModulos = () => {
           )}
         </aside>
         <div className="min-w-0 flex-1">
-          <Outlet />
+          <Outlet context={{ usuario, cargandoUsuario } satisfies ContextoNavegacion} />
         </div>
       </div>
     </div>

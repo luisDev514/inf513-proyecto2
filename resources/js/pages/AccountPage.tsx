@@ -1,42 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import type { AuthUser } from '../features/auth';
-import { ApiError } from '../services/api';
-import { getCurrentUser, logout } from '../services/auth';
+import { logout } from '../services/auth';
+
+interface ContextoNavegacion {
+  usuario: AuthUser | null;
+  cargandoUsuario: boolean;
+}
 
 const AccountPage = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const { usuario: user, cargandoUsuario: loading } = useOutletContext<ContextoNavegacion>();
   const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    getCurrentUser(controller.signal)
-      .then(setUser)
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        if (error instanceof ApiError && error.status === 401) {
-          navigate('/login', { replace: true });
-
-          return;
-        }
-
-        setMessage(error instanceof Error ? error.message : 'No fue posible cargar su cuenta.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [navigate]);
+    if (!loading && !user) navigate('/login', { replace: true });
+  }, [loading, navigate, user]);
 
   async function handleLogout(): Promise<void> {
     setLoggingOut(true);
