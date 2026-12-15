@@ -7,6 +7,8 @@ import {
   obtenerPermisosConvocatoria,
   publicarConvocatoria,
   editarConvocatoria,
+  iniciarEvaluacionConvocatoria,
+  cancelarConvocatoria,
 } from '../services/convocatoriasService';
 import type { Convocatoria, PermisosConvocatoria } from '../types';
 
@@ -21,6 +23,8 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
   const [permisos, setPermisos] = useState<PermisosConvocatoria | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
+  const [iniciandoEvaluacion, setIniciandoEvaluacion] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [cargando, setCargando] = useState(true);
 
@@ -43,7 +47,15 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
           );
           return;
         }
-        setConvocatoria(await consultarConvocatoria(identificador));
+        const registro = await consultarConvocatoria(identificador);
+        setConvocatoria(registro);
+        const estado = (registro.estado ?? '').trim().toLocaleLowerCase();
+        if (
+          modo === 'edit' &&
+          ['publicada', 'en evaluación', 'finalizada', 'cancelada'].includes(estado)
+        ) {
+          setMensaje('Esta convocatoria ya no permite editarse por su estado actual.');
+        }
       } catch (error: unknown) {
         setMensaje(
           error instanceof ApiError && error.status === 404
@@ -95,6 +107,49 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     }
   };
 
+  const iniciarEvaluacion = async (): Promise<void> => {
+    if (!window.confirm('¿Confirma el inicio de la etapa de evaluación?')) return;
+    setIniciandoEvaluacion(true);
+    setMensaje(null);
+    try {
+      setConvocatoria(await iniciarEvaluacionConvocatoria(identificador));
+      setMensaje('La convocatoria pasó al estado En evaluación.');
+    } catch (error: unknown) {
+      setMensaje(error instanceof Error ? error.message : 'No fue posible iniciar la evaluación.');
+    } finally {
+      setIniciandoEvaluacion(false);
+    }
+  };
+
+  const cancelar = async (): Promise<void> => {
+    if (!window.confirm('La cancelación es irreversible. ¿Confirma cancelar esta convocatoria?')) {
+      return;
+    }
+    setCancelando(true);
+    setMensaje(null);
+    try {
+      setConvocatoria(await cancelarConvocatoria(identificador));
+      setMensaje('La convocatoria se canceló correctamente.');
+    } catch (error: unknown) {
+      setMensaje(
+        error instanceof Error ? error.message : 'No fue posible cancelar la convocatoria.',
+      );
+    } finally {
+      setCancelando(false);
+    }
+  };
+
+  const fechaCierreVencida = Boolean(
+    convocatoria?.fecha_cierre && Date.parse(convocatoria.fecha_cierre) <= Date.now(),
+  );
+  const fechaEvaluacionLlegada = Boolean(
+    convocatoria?.fecha_inicio_evaluacion &&
+    Date.parse(convocatoria.fecha_inicio_evaluacion) <= Date.now(),
+  );
+  const estadoBloqueado = ['publicada', 'en evaluación', 'finalizada', 'cancelada'].includes(
+    (convocatoria?.estado ?? '').trim().toLocaleLowerCase(),
+  );
+
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-10 dark:bg-slate-950">
       <section className="mx-auto max-w-5xl rounded-3xl bg-white p-7 dark:bg-slate-900">
@@ -113,7 +168,9 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
           <p className="mt-6" role="status">
             Cargando convocatoria…
           </p>
-        ) : convocatoria && permisos && (modo === 'edit' ? permisos.editar : permisos.consultar) ? (
+        ) : convocatoria &&
+          permisos &&
+          (modo === 'edit' ? permisos.editar && !estadoBloqueado : permisos.consultar) ? (
           <>
             <ConvocatoriaForm
               modo={modo}
@@ -149,6 +206,37 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
                     {publicando ? 'Publicando…' : 'Publicar convocatoria'}
                   </button>
                 )}
+                {permisos.publicar &&
+                  convocatoria.estado?.trim().toLocaleLowerCase() === 'publicada' && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        className="primary-button"
+                        disabled={
+                          iniciandoEvaluacion || !fechaCierreVencida || !fechaEvaluacionLlegada
+                        }
+                        onClick={() => void iniciarEvaluacion()}
+                        type="button"
+                      >
+                        {iniciandoEvaluacion ? 'Iniciando evaluación…' : 'Iniciar evaluación'}
+                      </button>
+                      {!fechaEvaluacionLlegada && (
+                        <button
+                          className="secondary-button"
+                          disabled={cancelando}
+                          onClick={() => void cancelar()}
+                          type="button"
+                        >
+                          {cancelando ? 'Cancelando…' : 'Cancelar convocatoria'}
+                        </button>
+                      )}
+                      {(!fechaCierreVencida || !fechaEvaluacionLlegada) && (
+                        <p className="text-sm text-content-secondary">
+                          Se habilitará cuando cierre el periodo y llegue la fecha de inicio
+                          configurada.
+                        </p>
+                      )}
+                    </div>
+                  )}
               </div>
             )}
           </>

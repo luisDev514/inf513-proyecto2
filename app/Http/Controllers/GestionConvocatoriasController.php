@@ -6,6 +6,8 @@ use App\Http\Requests\RegistrarConvocatoriaRequest;
 use App\Models\Convocatoria;
 use App\Models\Postulacion;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class GestionConvocatoriasController extends Controller
@@ -64,12 +66,64 @@ class GestionConvocatoriasController extends Controller
             'max_postulaciones' => ['nullable', 'integer', 'min:1', 'max:32767'],
         ]);
         $convocatoria = Convocatoria::query()->findOrFail($id);
-        abort_if(in_array(mb_strtolower((string) $convocatoria->estado), ['publicada', 'cancelada'], true), 409,
-            'No se puede editar una convocatoria publicada o cancelada.');
+        abort_if(in_array(mb_strtolower((string) $convocatoria->estado), ['publicada', 'en evaluación', 'finalizada', 'cancelada'], true), 409,
+            'No se puede editar una convocatoria publicada, en evaluación, finalizada o cancelada.');
         abort_if(Postulacion::query()->whereHas('oferta', fn ($query) => $query->where('id_convocatoria', $id))->exists(), 409,
             'No se puede editar una convocatoria con postulaciones existentes.');
         $convocatoria->update($datos);
 
         return response()->json(['data' => $convocatoria->refresh()]);
+    }
+
+    public function iniciarEvaluacion(int $id)
+    {
+        Gate::authorize('privilege', ['Convocatorias', 'Publicar']);
+
+        $convocatoria = DB::transaction(function () use ($id): Convocatoria {
+            $registro = Convocatoria::query()->lockForUpdate()->findOrFail($id);
+            abort_unless(mb_strtolower(trim((string) $registro->estado)) === 'publicada', 409,
+                'Solo se puede iniciar la evaluación de una convocatoria publicada.');
+            abort_if($registro->fecha_publicacion_resultados || $registro->fecha_finalizacion, 409,
+                'El proceso ya fue publicado o finalizado.');
+            abort_unless($registro->fecha_cierre && Carbon::parse($registro->fecha_cierre)->lte(now()), 409,
+                'El periodo de postulación todavía no ha concluido.');
+            abort_unless($registro->fecha_inicio_evaluacion && Carbon::parse($registro->fecha_inicio_evaluacion)->lte(now()), 409,
+                'La fecha de inicio de evaluación todavía no ha llegado o no fue configurada.');
+
+            $registro->forceFill(['estado' => 'En evaluación'])->save();
+
+            return $registro->refresh();
+        });
+
+        return response()->json(['data' => $convocatoria]);
+    }
+
+    public function cancelar(int $id)
+    {
+        Gate::authorize('privilege', ['Convocatorias', 'Publicar']);
+
+        $convocatoria = DB::transaction(function () use ($id): Convocatoria {
+            $registro = Convocatoria::query()->lockForUpdate()->findOrFail($id);
+            abort_unless(mb_strtolower(trim((string) $registro->estado)) === 'publicada', 409,
+                'Solo se puede cancelar una convocatoria publicada que todavía no inició evaluación.');
+            abort_if($registro->fecha_publicacion_resultados || $registro->fecha_finalizacion, 409,
+                'No se puede cancelar un proceso publicado o finalizado.');
+            abort_if($registro->fecha_inicio_evaluacion
+                && Carbon::parse($registro->fecha_inicio_evaluacion)->lte(now()), 409,
+                'La fecha de inicio de evaluación ya llegó.');
+
+            $tieneEvaluaciones = DB::table('Evaluacion as e')
+                ->join('Postulacion as p', 'p.id_postulacion', '=', 'e.id_postulacion')
+                ->join('Oferta_auxiliatura as o', 'o.id_oferta', '=', 'p.id_oferta')
+                ->where('o.id_convocatoria', $id)
+                ->exists();
+            abort_if($tieneEvaluaciones, 409, 'No se puede cancelar una convocatoria con evaluaciones registradas.');
+
+            $registro->forceFill(['estado' => 'Cancelada'])->save();
+
+            return $registro->refresh();
+        });
+
+        return response()->json(['data' => $convocatoria]);
     }
 }

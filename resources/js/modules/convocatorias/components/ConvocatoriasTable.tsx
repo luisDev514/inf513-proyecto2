@@ -46,7 +46,7 @@ const ConvocatoriasTable = ({
                   </Link>
                 )}
                 {puedeEditar &&
-                  !['publicada', 'cancelada'].includes(
+                  !['publicada', 'en evaluación', 'finalizada', 'cancelada'].includes(
                     (convocatoria.estado ?? '').toLocaleLowerCase(),
                   ) && (
                     <Link

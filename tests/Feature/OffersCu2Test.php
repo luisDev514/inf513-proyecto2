@@ -24,6 +24,7 @@ class OffersCu2Test extends TestCase
             'Area_Oferta', 'Oferta_Sala_Computo', 'Oferta_Catedra', 'Oferta_auxiliatura',
             'Area_conocimiento', 'Tipo_Laboratorio', 'Materia', 'Convocatoria', 'Usuario', 'Rol', 'Persona',
             'Postulacion', 'Carrera_materia', 'Carrera', 'Aula', 'Tipo_Documento', 'Requisito',
+            'Evaluacion',
         ] as $tabla) {
             Schema::dropIfExists($tabla);
         }
@@ -288,6 +289,14 @@ class OffersCu2Test extends TestCase
             'tipo' => 'Catedra', 'cantidad_plazas' => 4, 'id_materia' => $materia,
         ])->assertStatus(409);
         $this->assertDatabaseHas('Oferta_auxiliatura', ['id_oferta' => $idOferta, 'cantidad_plazas' => 1]);
+
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update(['estado' => 'En evaluación']);
+        $this->postJson($url, [
+            'tipo' => 'Catedra', 'cantidad_plazas' => 1, 'id_materia' => $materia,
+        ])->assertStatus(409);
+        $this->putJson("{$url}/{$idOferta}", [
+            'tipo' => 'Catedra', 'cantidad_plazas' => 4, 'id_materia' => $materia,
+        ])->assertStatus(409);
     }
 
     public function test_publica_convocatoria_con_ofertas_validas_y_rechaza_republicacion(): void
@@ -316,6 +325,92 @@ class OffersCu2Test extends TestCase
             'cantidad_plazas' => 3,
             'id_materia' => $materia,
         ])->assertStatus(409);
+    }
+
+    public function test_inicia_evaluacion_solo_al_vencer_cierre_y_fecha_configurada(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Publicar']);
+        $convocatoria = $this->crearConvocatoria();
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'estado' => 'Publicada',
+            'fecha_cierre' => now()->subDay(),
+            'fecha_inicio_evaluacion' => now()->addDay(),
+        ]);
+        $url = "/api/convocatorias/{$convocatoria}/iniciar-evaluacion";
+
+        $this->actingAs($usuario, 'web')->postJson($url)->assertStatus(409);
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'fecha_inicio_evaluacion' => now()->subMinute(),
+        ]);
+        $this->postJson($url)->assertOk()->assertJsonPath('data.estado', 'En evaluación');
+        $this->postJson($url)->assertStatus(409);
+        $this->assertDatabaseHas('Convocatoria', [
+            'id_convocatoria' => $convocatoria,
+            'estado' => 'En evaluación',
+        ]);
+    }
+
+    public function test_iniciar_evaluacion_requiere_privilegio_publicar(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos([]);
+        $convocatoria = $this->crearConvocatoria();
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'estado' => 'Publicada',
+            'fecha_cierre' => now()->subDay(),
+            'fecha_inicio_evaluacion' => now()->subMinute(),
+        ]);
+
+        $this->actingAs($usuario, 'web')
+            ->postJson("/api/convocatorias/{$convocatoria}/iniciar-evaluacion")
+            ->assertForbidden();
+        $this->assertDatabaseHas('Convocatoria', ['id_convocatoria' => $convocatoria, 'estado' => 'Publicada']);
+    }
+
+    public function test_cancela_convocatoria_publicada_antes_del_inicio_y_exige_privilegio(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos([]);
+        $convocatoria = $this->crearConvocatoria();
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'estado' => 'Publicada',
+            'fecha_inicio_evaluacion' => now()->addDay(),
+        ]);
+        $url = "/api/convocatorias/{$convocatoria}/cancelar";
+
+        $this->actingAs($usuario, 'web')->postJson($url)->assertForbidden();
+        $this->otorgar($usuario, 'Publicar', 'Allow');
+        $this->actingAs($usuario, 'web')->postJson($url)
+            ->assertOk()->assertJsonPath('data.estado', 'Cancelada');
+        $this->postJson($url)->assertStatus(409);
+        $this->assertDatabaseHas('Convocatoria', [
+            'id_convocatoria' => $convocatoria,
+            'estado' => 'Cancelada',
+        ]);
+
+    }
+
+    public function test_no_cancela_convocatoria_cuando_inicio_llego_o_hay_evaluaciones(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Publicar']);
+        $convocatoria = $this->crearConvocatoria();
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'estado' => 'Publicada',
+            'fecha_inicio_evaluacion' => now()->subMinute(),
+        ]);
+        $this->actingAs($usuario, 'web')
+            ->postJson("/api/convocatorias/{$convocatoria}/cancelar")->assertStatus(409);
+
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
+            'fecha_inicio_evaluacion' => now()->addDay(),
+        ]);
+        $oferta = DB::table('Oferta_auxiliatura')->insertGetId([
+            'id_convocatoria' => $convocatoria,
+            'cantidad_plazas' => 1,
+        ], 'id_oferta');
+        $postulacion = DB::table('Postulacion')->insertGetId(['id_oferta' => $oferta], 'id_postulacion');
+        DB::table('Evaluacion')->insert(['id_postulacion' => $postulacion]);
+
+        $this->postJson("/api/convocatorias/{$convocatoria}/cancelar")->assertStatus(409);
+        $this->assertDatabaseHas('Convocatoria', ['id_convocatoria' => $convocatoria, 'estado' => 'Publicada']);
     }
 
     public function test_publicacion_requiere_oferta_y_privilegio_publicar_sin_deny(): void
@@ -489,6 +584,11 @@ class OffersCu2Test extends TestCase
             $tabla->integer('numero')->nullable();
             $tabla->smallInteger('gestion')->nullable();
             $tabla->string('estado', 30)->nullable();
+            $tabla->timestamp('fecha_apertura')->nullable();
+            $tabla->timestamp('fecha_cierre')->nullable();
+            $tabla->timestamp('fecha_inicio_evaluacion')->nullable();
+            $tabla->timestamp('fecha_publicacion_resultados')->nullable();
+            $tabla->timestamp('fecha_finalizacion')->nullable();
             $tabla->smallInteger('max_postulaciones')->nullable();
         });
         Schema::create('Carrera', function (Blueprint $tabla): void {
@@ -538,6 +638,10 @@ class OffersCu2Test extends TestCase
         Schema::create('Postulacion', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_postulacion');
             $tabla->unsignedBigInteger('id_oferta')->nullable();
+        });
+        Schema::create('Evaluacion', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_evaluacion');
+            $tabla->unsignedBigInteger('id_postulacion')->nullable();
         });
         Schema::create('Oferta_Catedra', function (Blueprint $tabla): void {
             $tabla->unsignedBigInteger('id_oferta')->primary();

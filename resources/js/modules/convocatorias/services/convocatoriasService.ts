@@ -76,3 +76,21 @@ export const publicarConvocatoria = async (idConvocatoria: number): Promise<Conv
 
   return respuesta.data.data;
 };
+
+export const iniciarEvaluacionConvocatoria = async (
+  idConvocatoria: number,
+): Promise<Convocatoria> => {
+  const ruta = endpointConParametros(ApiEndpoints.INICIAR_EVALUACION_CONVOCATORIA, {
+    idConvocatoria,
+  });
+  const respuesta = await apiClient.post<Respuesta<Convocatoria>>(ruta);
+
+  return respuesta.data.data;
+};
+
+export const cancelarConvocatoria = async (idConvocatoria: number): Promise<Convocatoria> => {
+  const ruta = endpointConParametros(ApiEndpoints.CANCELAR_CONVOCATORIA, { idConvocatoria });
+  const respuesta = await apiClient.post<Respuesta<Convocatoria>>(ruta);
+
+  return respuesta.data.data;
+};

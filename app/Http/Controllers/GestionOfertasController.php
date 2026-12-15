@@ -263,6 +263,7 @@ class GestionOfertasController extends Controller
 
     private function estaPublicada(Convocatoria $convocatoria): bool
     {
-        return mb_strtolower(trim((string) $convocatoria->estado)) === 'publicada';
+        return in_array(mb_strtolower(trim((string) $convocatoria->estado)),
+            ['publicada', 'en evaluación', 'finalizada', 'cancelada'], true);
     }
 }

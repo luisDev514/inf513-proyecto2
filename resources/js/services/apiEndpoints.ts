@@ -24,6 +24,8 @@ export const enum ApiEndpoints {
   CONVOCATORIAS_PERMISOS = '/api/convocatorias/permisos',
   CONVOCATORIA = '/api/convocatorias/:id',
   PUBLICAR_CONVOCATORIA = '/api/convocatorias/:idConvocatoria/publicar',
+  INICIAR_EVALUACION_CONVOCATORIA = '/api/convocatorias/:idConvocatoria/iniciar-evaluacion',
+  CANCELAR_CONVOCATORIA = '/api/convocatorias/:idConvocatoria/cancelar',
   CONVOCATORIA_REQUISITOS = '/api/convocatorias/:idConvocatoria/requisitos',
   CONVOCATORIA_REQUISITOS_PERMISOS = '/api/convocatorias/:idConvocatoria/requisitos/permisos',
   CONVOCATORIA_REQUISITO = '/api/convocatorias/:idConvocatoria/requisitos/:idRequisito',

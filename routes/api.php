@@ -71,6 +71,8 @@ Route::middleware('auth:sanctum')->prefix('turnos')->group(function (): void {
 Route::middleware('auth:sanctum')->prefix('convocatorias')->group(function (): void {
     Route::get('/permisos', [GestionConvocatoriasController::class, 'permisos']);
     Route::post('/{convocatoria}/publicar', PublicarConvocatoriaController::class)->whereNumber('convocatoria');
+    Route::post('/{convocatoria}/iniciar-evaluacion', [GestionConvocatoriasController::class, 'iniciarEvaluacion'])->whereNumber('convocatoria');
+    Route::post('/{convocatoria}/cancelar', [GestionConvocatoriasController::class, 'cancelar'])->whereNumber('convocatoria');
     Route::get('/', [GestionConvocatoriasController::class, 'listar']);
     Route::get('/{id}', [GestionConvocatoriasController::class, 'consultar'])->whereNumber('id');
     Route::post('/', [GestionConvocatoriasController::class, 'registrar']);

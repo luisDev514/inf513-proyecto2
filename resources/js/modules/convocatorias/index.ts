@@ -18,6 +18,8 @@ export {
   listarConvocatorias,
   obtenerPermisosConvocatoria,
   publicarConvocatoria,
+  iniciarEvaluacionConvocatoria,
+  cancelarConvocatoria,
   registrarConvocatoria,
   editarConvocatoria,
 } from './services/convocatoriasService';

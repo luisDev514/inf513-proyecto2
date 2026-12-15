@@ -174,6 +174,14 @@ class RequisitosConvocatoriaCu2Test extends TestCase
             'nombre' => 'Documento actualizado',
             'tipo_aplicacion' => 'Cátedra',
         ]);
+
+        DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update(['estado' => 'En evaluación']);
+        $this->getJson("/api/convocatorias/{$convocatoria}/requisitos/permisos")
+            ->assertOk()
+            ->assertJsonPath('data.registrar', false)
+            ->assertJsonPath('data.editar', false)
+            ->assertJsonPath('data.configurable', false);
+        $this->postJson($url, ['tipo_aplicacion' => 'General'])->assertStatus(409);
     }
 
     public function test_detalle_requiere_convocatoria_y_privilegio_de_consulta(): void
