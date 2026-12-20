@@ -88,6 +88,7 @@ export const enum ApiEndpoints {
   MODIFICAR_CALIFICACION = '/api/evaluaciones/:evaluacion/calificacion',
   REPORTES_PERMISOS = '/api/reportes/permisos',
   REPORTES = '/api/reportes',
+  DASHBOARD = '/api/dashboard',
 }
 
 export const endpointConParametros = (

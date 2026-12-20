@@ -9,7 +9,7 @@ import {
   RequisitoConvocatoriaPage,
   RequisitosConvocatoriaPage,
 } from './modules/convocatorias';
-import { AccountPage } from './pages/AccountPage';
+import { DashboardPage } from './modules/dashboard';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { WelcomePage } from './pages/WelcomePage';
@@ -68,7 +68,7 @@ const App = () => {
       <Route element={<RestablecerContrasenaPage />} path="/restablecer-contrasena" />
       <Route element={<NavegacionModulos />}>
         <Route element={<BusquedaGlobalPage />} path="/buscar" />
-        <Route element={<AccountPage />} path="/cuenta" />
+        <Route element={<DashboardPage />} path="/cuenta" />
         <Route element={<UsuariosPage />} path="/usuarios" />
         <Route element={<RolesPrivilegiosPage />} path="/roles-privilegios" />
         <Route element={<CrearUsuarioPage />} path="/usuarios/crear" />

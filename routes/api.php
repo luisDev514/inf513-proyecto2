@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministracionUsuariosController;
 use App\Http\Controllers\AuthenticatedUserController;
 use App\Http\Controllers\BusquedaGlobalController;
 use App\Http\Controllers\CatalogosAdministrativosController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GestionCarrerasController;
 use App\Http\Controllers\GestionCatalogosCu2Controller;
 use App\Http\Controllers\GestionConvocatoriasController;
@@ -29,6 +30,7 @@ Route::post('/reset-password', [PasswordRecoveryController::class, 'restablecer'
 
 Route::middleware('auth:sanctum')->get('/user', AuthenticatedUserController::class);
 Route::middleware('auth:sanctum')->get('/navegacion/permisos', PermisosNavegacionController::class);
+Route::middleware('auth:sanctum')->get('/dashboard', DashboardController::class);
 Route::middleware('auth:sanctum')->get('/busqueda-global', [BusquedaGlobalController::class, 'buscar']);
 
 Route::middleware('auth:sanctum')->prefix('roles')->group(function (): void {
