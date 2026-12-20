@@ -12,5 +12,5 @@ class Carrera extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['nombre'];
+    protected $fillable = ['codigo', 'nombre'];
 }

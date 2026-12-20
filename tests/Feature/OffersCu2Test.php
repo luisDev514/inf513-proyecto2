@@ -175,9 +175,29 @@ class OffersCu2Test extends TestCase
         $this->otorgar($usuario, 'Editar', 'Allow', 'Materias');
         $registro = $this->postJson('/api/catalogos/materias', ['codigo' => 'MAT-1', 'nombre' => 'Algebra'])
             ->assertCreated()->json('data');
-        $this->getJson('/api/catalogos/materias')->assertOk()->assertJsonPath('data.0.nombre', 'Algebra');
+        $this->getJson('/api/catalogos/materias')->assertOk()
+            ->assertJsonPath('data.0.nombre', 'Algebra');
         $this->putJson('/api/catalogos/materias/'.$registro['id_materia'], ['codigo' => 'MAT-1', 'nombre' => 'Algebra lineal'])
             ->assertOk()->assertJsonPath('data.nombre', 'Algebra lineal');
+    }
+
+    public function test_career_code_is_optional_unique_and_returned_by_list_and_edit(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos([]);
+        $this->otorgar($usuario, 'Listar', 'Allow', 'Carreras');
+        $this->otorgar($usuario, 'Registrar', 'Allow', 'Carreras');
+        $this->otorgar($usuario, 'Editar', 'Allow', 'Carreras');
+        $this->actingAs($usuario, 'web');
+
+        $carrera = $this->postJson('/api/carreras', ['codigo' => 'INF', 'nombre' => 'Informatica'])
+            ->assertCreated()->assertJsonPath('data.codigo', 'INF')->json('data');
+        $this->getJson('/api/carreras')->assertOk()->assertJsonPath('data.0.codigo', 'INF');
+        $this->putJson('/api/carreras/'.$carrera['id_carrera'], ['codigo' => 'SIS', 'nombre' => 'Sistemas'])
+            ->assertOk()->assertJsonPath('data.codigo', 'SIS');
+        $this->postJson('/api/carreras', ['codigo' => 'SIS', 'nombre' => 'Redes'])
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->postJson('/api/carreras', ['codigo' => null, 'nombre' => 'Telecomunicaciones'])
+            ->assertCreated()->assertJsonPath('data.codigo', null);
     }
 
     public function test_catedra_rechaza_areas_y_vacantes_fuera_de_rango(): void
@@ -593,6 +613,7 @@ class OffersCu2Test extends TestCase
         });
         Schema::create('Carrera', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_carrera');
+            $tabla->string('codigo', 30)->nullable()->unique();
             $tabla->string('nombre', 120)->unique();
         });
         Schema::create('Carrera_materia', function (Blueprint $tabla): void {

@@ -165,6 +165,7 @@ class ResultadosCu6Test extends TestCase
         });
         Schema::create('Carrera', function (Blueprint $t): void {
             $t->bigIncrements('id_carrera');
+            $t->string('codigo', 30)->nullable()->unique();
             $t->string('nombre')->nullable();
         });
         Schema::create('Carrera_materia', function (Blueprint $t): void {

@@ -46,7 +46,9 @@ const CrearCarreraPage = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold text-content-primary">Registrar carrera</h1>
-            <p className="mt-2 text-sm text-secondary">Ingrese el nombre de la carrera.</p>
+            <p className="mt-2 text-sm text-secondary">
+              Ingrese el nombre y, si corresponde, el código de la carrera.
+            </p>
           </div>
           <Link className="secondary-button dark:border-slate-700" to="/carreras">
             Volver a carreras

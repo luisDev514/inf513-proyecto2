@@ -129,9 +129,9 @@ class BusquedaGlobalService
                 : null,
             'carreras' => $this->tiene($usuario, 'Carreras', 'Listar')
                 ? ['consulta' => DB::table('Carrera')->where(function (Builder $q) use ($termino): void {
-                    $this->whereTokens($q, ['nombre'], $termino);
+                    $this->whereTokens($q, ['nombre', 'codigo'], $termino);
                 })
-                    ->select('id_carrera as id', 'nombre'), 'orden' => 'nombre']
+                    ->select('id_carrera as id', 'codigo', 'nombre'), 'orden' => 'nombre']
                 : null,
             'materias' => $this->catalogo($usuario, 'Materias', 'Materia', 'id_materia', ['nombre', 'codigo'], $termino),
             'areas-conocimiento' => $this->catalogo($usuario, 'AreasConocimiento', 'Area_conocimiento', 'id_area_conocimiento', ['nombre'], $termino),
@@ -277,7 +277,8 @@ class BusquedaGlobalService
                 'ruta' => $this->tiene($usuario, 'Usuarios', 'Editar') ? "/usuarios/docentes/{$fila->id}/editar" : '/usuarios/docentes',
             ],
             'carreras' => [
-                'id' => $fila->id, 'titulo' => $fila->nombre, 'detalle' => "Carrera · {$fila->id}",
+                'id' => $fila->id, 'titulo' => $fila->nombre,
+                'detalle' => $fila->codigo ? "Código {$fila->codigo}" : "Carrera · {$fila->id}",
                 'ruta' => $this->tiene($usuario, 'Carreras', 'Editar') ? "/carreras/{$fila->id}/editar" : '/carreras',
             ],
             'materias' => $this->registroCatalogo($tipo, $fila, 'materias'),

@@ -1,5 +1,6 @@
 export interface Carrera {
   id_carrera: number;
+  codigo: string | null;
   nombre: string;
 }
 

@@ -8,12 +8,19 @@ type ModoFormulario = 'create' | 'view' | 'edit';
 
 interface CarreraFormProps {
   modo: ModoFormulario;
+  codigoInicial?: string | null;
   nombreInicial?: string;
   onSubmit?: (valores: ValoresCarrera) => Promise<void>;
   onCancel?: () => void;
 }
 
-const CarreraForm = ({ modo, nombreInicial = '', onSubmit, onCancel }: CarreraFormProps) => {
+const CarreraForm = ({
+  modo,
+  codigoInicial = '',
+  nombreInicial = '',
+  onSubmit,
+  onCancel,
+}: CarreraFormProps) => {
   const soloLectura = modo === 'view';
   const {
     register,
@@ -23,16 +30,16 @@ const CarreraForm = ({ modo, nombreInicial = '', onSubmit, onCancel }: CarreraFo
     formState: { errors, isSubmitting },
   } = useForm<ValoresCarrera>({
     resolver: zodResolver(esquemaCarrera),
-    defaultValues: { nombre: nombreInicial },
+    defaultValues: { codigo: codigoInicial ?? '', nombre: nombreInicial },
   });
 
   useEffect(() => {
-    reset({ nombre: nombreInicial });
-  }, [nombreInicial, reset]);
+    reset({ codigo: codigoInicial ?? '', nombre: nombreInicial });
+  }, [codigoInicial, nombreInicial, reset]);
 
   return (
     <form
-      className="mt-6 flex flex-col gap-3 sm:flex-row"
+      className="mt-6 grid gap-4 sm:grid-cols-2"
       onSubmit={handleSubmit(async (valores) => {
         try {
           await onSubmit?.(valores);
@@ -45,7 +52,18 @@ const CarreraForm = ({ modo, nombreInicial = '', onSubmit, onCancel }: CarreraFo
         }
       })}
     >
-      <label className="field-label flex-1">
+      <label className="field-label">
+        Código de carrera (opcional)
+        <input
+          className="field-input"
+          disabled={soloLectura}
+          maxLength={30}
+          placeholder="Ej. INF"
+          {...register('codigo')}
+        />
+        {errors.codigo && <span className="field-error">{errors.codigo.message}</span>}
+      </label>
+      <label className="field-label">
         Nombre de la carrera
         <input
           className="field-input"
@@ -56,7 +74,7 @@ const CarreraForm = ({ modo, nombreInicial = '', onSubmit, onCancel }: CarreraFo
         {errors.nombre && <span className="field-error">{errors.nombre.message}</span>}
       </label>
       {!soloLectura && (
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 sm:col-span-2">
           <button className="primary-button" disabled={isSubmitting} type="submit">
             {isSubmitting ? 'Guardando…' : modo === 'edit' ? 'Guardar cambios' : 'Registrar'}
           </button>

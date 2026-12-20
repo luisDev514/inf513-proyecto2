@@ -38,7 +38,7 @@ class BusquedaGlobalTest extends TestCase
         $this->crearCuenta($persona, 'ana.garcia');
         $this->crearPersona('Ana', 'García');
         DB::table('Docente')->insert(['id_persona' => $persona]);
-        DB::table('Carrera')->insert(['nombre' => 'Ingeniería Ana García']);
+        DB::table('Carrera')->insert(['codigo' => 'INF', 'nombre' => 'Ingeniería Ana García']);
 
         $respuesta = $this->actingAs($usuario, 'web')
             ->getJson('/api/busqueda-global?q=%20%20Ana%20%20%20Garc%C3%ADa%20%20')
@@ -52,6 +52,9 @@ class BusquedaGlobalTest extends TestCase
 
         $this->assertArrayNotHasKey('correo', $respuesta->json('data.0.resultados.0'));
         $this->assertArrayNotHasKey('password', $respuesta->json('data.0.resultados.0'));
+
+        $this->getJson('/api/busqueda-global?q=INF&tipo=carreras')->assertOk()
+            ->assertJsonPath('data.0.resultados.0.detalle', 'Código INF');
     }
 
     public function test_rechaza_consultas_vacias_cortas_y_mayores_a_cien_caracteres(): void
@@ -224,6 +227,7 @@ class BusquedaGlobalTest extends TestCase
         });
         Schema::create('Carrera', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_carrera');
+            $tabla->string('codigo')->nullable();
             $tabla->string('nombre');
         });
         Schema::create('Materia', function (Blueprint $tabla): void {

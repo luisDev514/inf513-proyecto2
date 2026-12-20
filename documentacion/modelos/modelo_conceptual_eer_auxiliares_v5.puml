@@ -1,0 +1,442 @@
+@startuml Modelo_Conceptual_EER_Auxiliares_V5
+title Modelo Conceptual EER V5 - Sistema de Gestion de Auxiliares FICCT-UAGRM
+
+' Compatible con la sintaxis clasica de diagramas IE de PlantUML 1.2024.3.
+' Convencion de relaciones: Crow's Foot.
+' Se usa polyline para evitar solapamientos de Graphviz en enlaces paralelos.
+' Propuesta aditiva sobre V3; V3 y el modelo fisico V11 permanecen intactos.
+
+left to right direction
+skinparam linetype polyline
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor White
+  BorderColor Black
+}
+
+' ============================================================
+' 01. PERSONAS Y SEGURIDAD
+' ============================================================
+
+entity Persona {
+  * id_persona
+  --
+  numero_documento
+  nombres
+  apellidos
+  correo
+  telefono
+}
+
+entity Docente {
+  * id_persona
+}
+
+entity Postulante {
+  * id_persona
+}
+
+entity Usuario {
+  * id_usuario
+  --
+  nombre_usuario
+  correo_acceso
+  password_hash
+  estado
+}
+
+' Extensiones aditivas V4 para paginas y actividad.
+entity Pagina {
+  * ruta_base
+  --
+  total_visitas
+}
+
+entity Log_Actividad {
+  * id_actividad
+  --
+  modelo
+  operacion
+  id_registro_afectado
+  fecha_hora
+  resultado
+  direccion_ip
+}
+
+entity Rol {
+  * id_rol
+  --
+  nombre
+  descripcion
+}
+
+entity Funcionalidad {
+  * id_funcionalidad
+  --
+  nombre
+  descripcion
+}
+
+entity Accion {
+  * id_accion
+  --
+  nombre
+  descripcion
+}
+
+entity Privilegio {
+  * id_privilegio
+  --
+  efecto
+}
+
+entity Rol_Privilegio {
+  * id_rol
+  * id_privilegio
+}
+
+' ============================================================
+' 02. ESTRUCTURA ACADEMICA
+' ============================================================
+
+entity Carrera {
+  * id_carrera
+  --
+  codigo
+  nombre
+}
+
+entity Materia {
+  * id_materia
+  --
+  codigo
+  nombre
+}
+
+entity Carrera_Materia {
+  * id_carrera
+  * id_materia
+}
+
+entity Tipo_Laboratorio {
+  * id_tipo_laboratorio
+  --
+  nombre
+}
+
+entity Area_conocimiento {
+  * id_area_conocimiento
+  --
+  nombre
+}
+
+entity Aula {
+  * id_aula
+  --
+  nombre
+}
+
+entity Horario {
+  * id_horario
+  --
+  hora_inicio
+  hora_fin
+}
+
+entity Turno {
+  * id_turno
+}
+
+' ============================================================
+' 03. CONVOCATORIAS Y OFERTAS
+' ============================================================
+
+entity Convocatoria {
+  * id_convocatoria
+  --
+  numero
+  gestion
+  estado
+  fecha_apertura
+  fecha_cierre
+  fecha_inicio_evaluacion
+  fecha_publicacion_resultados
+  fecha_finalizacion
+  max_postulaciones
+}
+
+entity Oferta_auxiliatura {
+  * id_oferta
+  --
+  cantidad_plazas
+}
+
+entity Oferta_Catedra {
+  * id_oferta
+}
+
+entity Oferta_Sala_Computo {
+  * id_oferta
+}
+
+entity Area_Oferta {
+  * id_area_oferta
+  --
+  ponderacion
+}
+
+entity Oferta_Turno {
+  * id_oferta_turno
+}
+
+' ============================================================
+' 04. REQUISITOS, DOCUMENTOS Y POSTULACIONES
+' ============================================================
+
+entity Requisito {
+  * id_requisito
+  --
+  nombre
+  descripcion
+  tipo_aplicacion
+  tipo_acreditacion
+}
+
+entity Convocatoria_Requisito {
+  * id_convocatoria_requisito
+  --
+  nombre
+  descripcion
+  tipo_aplicacion
+  tipo_acreditacion
+}
+
+entity Tipo_Documento {
+  * id_tipo_documento
+  --
+  nombre
+  descripcion
+}
+
+entity Documento_Postulacion {
+  * id_documento
+  --
+  archivo
+  fecha_carga
+}
+
+entity Postulacion {
+  * id_postulacion
+  --
+  estado_habilitacion
+  fecha_habilitacion
+  observacion_habilitacion
+  puntaje_meritos
+  puntaje_examen
+  puntaje_final
+}
+
+entity Verificacion_Requisito {
+  * id_verificacion
+  --
+  estado
+  fecha_verificacion
+  observaciones
+}
+
+entity Verificacion_documento {
+  * id_verificacion
+  * id_documento
+}
+
+' ============================================================
+' 05. EVALUACIONES Y ASIGNACIONES
+' ============================================================
+
+entity Asignacion_Evaluador {
+  * id_asignacion_evaluador
+}
+
+entity Evaluacion {
+  * id_evaluacion
+  --
+  fecha_programada
+  fecha_realizacion
+  calificacion
+  evidencia_examen
+  estado
+}
+
+entity Reprogramacion_Evaluacion {
+  * id_reprogramacion
+  --
+  fecha_anterior
+  fecha_nueva
+  motivo
+  fecha_registro
+}
+
+entity Auditoria_Calificacion {
+  * id_auditoria
+  --
+  valor_anterior
+  valor_nuevo
+  justificacion
+  fecha
+}
+
+' ============================================================
+' 06. RESULTADOS Y DESIGNACIONES
+' ============================================================
+
+entity Ejecucion_Calculo_Resultados {
+  * id_ejecucion
+  --
+  fecha_ejecucion
+  estado
+}
+
+entity Designacion {
+  * id_designacion
+  --
+  fecha_inicio
+  fecha_fin
+  eliminado
+  fecha_eliminacion
+  justificacion_eliminacion
+}
+
+' ============================================================
+' RELACIONES - PERSONAS Y SEGURIDAD
+' ============================================================
+
+Persona ||--o| Docente
+Persona ||--o| Postulante
+Persona ||--|| Usuario
+Rol ||--o{ Usuario
+Rol ||--o{ Rol_Privilegio
+Privilegio ||--o{ Rol_Privilegio
+Funcionalidad ||--o{ Privilegio
+Accion ||--o{ Privilegio
+Usuario |o--o{ Log_Actividad
+Pagina |o--o{ Log_Actividad
+
+' ============================================================
+' RELACIONES - ESTRUCTURA ACADEMICA
+' ============================================================
+
+Carrera ||--o{ Carrera_Materia
+Materia ||--o{ Carrera_Materia
+Aula ||--o{ Turno
+Horario ||--o{ Turno
+
+' ============================================================
+' RELACIONES - CONVOCATORIAS Y OFERTAS
+' ============================================================
+
+Convocatoria ||--o{ Oferta_auxiliatura
+Oferta_auxiliatura ||--o| Oferta_Catedra
+Oferta_auxiliatura ||--o| Oferta_Sala_Computo
+Materia ||--o{ Oferta_Catedra
+Tipo_Laboratorio ||--o{ Oferta_Sala_Computo
+Oferta_Sala_Computo ||--o{ Area_Oferta
+Area_conocimiento ||--o{ Area_Oferta
+Oferta_Sala_Computo ||--o{ Oferta_Turno
+Turno ||--o{ Oferta_Turno
+
+' ============================================================
+' RELACIONES - REQUISITOS, DOCUMENTOS Y POSTULACIONES
+' ============================================================
+
+Convocatoria ||--o{ Convocatoria_Requisito
+Requisito ||--o{ Convocatoria_Requisito
+Postulante ||--o{ Documento_Postulacion
+Convocatoria ||--o{ Documento_Postulacion
+Tipo_Documento ||--o{ Documento_Postulacion
+Postulante ||--o{ Postulacion
+Oferta_auxiliatura ||--o{ Postulacion
+Usuario |o--o{ Postulacion
+Postulacion ||--o{ Verificacion_Requisito
+Convocatoria_Requisito ||--o{ Verificacion_Requisito
+Usuario ||--o{ Verificacion_Requisito
+Verificacion_Requisito ||--o{ Verificacion_documento
+Documento_Postulacion ||--o{ Verificacion_documento
+
+' ============================================================
+' RELACIONES - EVALUACIONES Y ASIGNACIONES
+' ============================================================
+
+Oferta_auxiliatura ||--o{ Asignacion_Evaluador
+Area_Oferta |o--o{ Asignacion_Evaluador
+Docente ||--o{ Asignacion_Evaluador : titular
+Docente |o--o{ Asignacion_Evaluador : suplente
+Postulacion ||--o{ Evaluacion
+Asignacion_Evaluador ||--o{ Evaluacion
+Docente |o--o{ Evaluacion
+Usuario |o--o{ Evaluacion
+Evaluacion ||--o{ Reprogramacion_Evaluacion
+Usuario ||--o{ Reprogramacion_Evaluacion
+Evaluacion ||--o| Auditoria_Calificacion
+Usuario ||--o{ Auditoria_Calificacion
+
+' ============================================================
+' RELACIONES - RESULTADOS Y DESIGNACIONES
+' ============================================================
+
+Convocatoria ||--o{ Ejecucion_Calculo_Resultados
+Usuario ||--o{ Ejecucion_Calculo_Resultados
+Postulacion ||--o| Designacion
+Oferta_Turno |o--o{ Designacion
+Usuario ||--o{ Designacion : registra
+Usuario |o--o{ Designacion : elimina
+
+' ============================================================
+' NOTAS Y LEYENDA
+' ============================================================
+
+note right of Persona
+  EER: especializacion TOTAL y DISJUNTA
+  Toda Persona pertenece a exactamente
+  uno de los subtipos: Docente o Postulante.
+end note
+
+note right of Oferta_auxiliatura
+  EER: especializacion TOTAL y DISJUNTA
+  Toda Oferta_auxiliatura es exactamente
+  una Oferta_Catedra o una Oferta_Sala_Computo.
+end note
+
+note right of Pagina
+  Una fila por ruta base canonica.
+  total_visitas es el acumulado de esa pagina.
+  La sesion evita incrementar mas de una vez
+  por ruta base durante la misma sesion.
+  La visita se deduplica en la sesion de Laravel.
+end note
+
+note right of Log_Actividad
+  Registro de actividad de solo insercion
+  para operaciones ordinarias.
+  Incluye autenticacion exitosa/fallida, cierre
+  de sesion, cambio/restablecimiento de contrasena,
+  consulta, registro, edicion y eliminacion.
+  Para una actividad de pagina, se relaciona con Pagina;
+  para una operacion sobre un modelo, registra el modelo.
+  id_registro_afectado se usa cuando corresponde.
+  Usuario puede ser nulo para intentos de acceso
+  sin una cuenta identificable.
+  No registrar contrasenas ni secretos.
+end note
+
+legend bottom
+  |= Simbolo Crow's Foot |= Significado |
+  | &#124;&#124; | exactamente uno |
+  | o&#124; / &#124;o | cero o uno |
+  | }o / o{ | cero o muchos |
+  | }&#124; / &#124;{ | uno o muchos |
+  Los atributos identificadores aparecen con *.
+  Los atributos de relacion/FK no se repiten en las entidades.
+  Las reglas de negocio adicionales se documentan aparte.
+endlegend
+
+@enduml

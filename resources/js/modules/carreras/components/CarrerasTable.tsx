@@ -12,6 +12,7 @@ const CarrerasTable = ({ carreras, puedeEditar, onEditar }: CarrerasTableProps) 
     <table className="data-table">
       <thead>
         <tr>
+          <th>Código</th>
           <th>Carrera</th>
           <th>Acciones</th>
         </tr>
@@ -19,6 +20,7 @@ const CarrerasTable = ({ carreras, puedeEditar, onEditar }: CarrerasTableProps) 
       <tbody>
         {carreras.map((carrera) => (
           <tr key={carrera.id_carrera}>
+            <td>{carrera.codigo ?? '—'}</td>
             <td>{carrera.nombre}</td>
             <td>
               {puedeEditar && (

@@ -69,6 +69,8 @@ class DatosDemostracionSeeder extends Seeder
             $applicant3 = $this->account('postulante3.demo@example.test', 'demo-postulante3', 'Pedro', 'Postulante Tres', 'DEMO-POST3', $roles['Postulante de demostración'], false);
 
             $career = $this->row('Carrera', ['nombre' => 'Ingeniería de Sistemas (demo)'], []);
+            DB::table('Carrera')->where('id_carrera', $career['id_carrera'])
+                ->whereNull('codigo')->update(['codigo' => 'DEMO-SIS']);
             $subject = $this->row('Materia', ['codigo' => 'DEMO101'], ['nombre' => 'Programación I (demo)']);
             DB::table('Carrera_materia')->insertOrIgnore(['id_carrera' => $career['id_carrera'], 'id_materia' => $subject['id_materia']]);
             $classroom = $this->row('Aula', ['nombre' => 'Aula demostración'], []);

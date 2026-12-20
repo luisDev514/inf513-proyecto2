@@ -749,6 +749,7 @@ class UsersCu1Test extends TestCase
 
         Schema::create('Carrera', function (Blueprint $table): void {
             $table->bigIncrements('id_carrera');
+            $table->string('codigo', 30)->nullable()->unique();
             $table->string('nombre', 120)->nullable()->unique();
         });
 

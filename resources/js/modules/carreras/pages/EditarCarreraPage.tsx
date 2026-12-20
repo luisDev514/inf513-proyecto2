@@ -60,6 +60,7 @@ const EditarCarreraPage = () => {
         ) : puedeEditar ? (
           <CarreraForm
             modo="edit"
+            codigoInicial={carrera.codigo}
             nombreInicial={carrera.nombre}
             onSubmit={guardar}
             onCancel={() => navigate('/carreras')}

@@ -16,6 +16,7 @@ class RegistrarCarreraRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'codigo' => ['nullable', 'string', 'max:30', Rule::unique('Carrera', 'codigo')],
             'nombre' => ['required', 'string', 'max:120', Rule::unique('Carrera', 'nombre')],
         ];
     }
