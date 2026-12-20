@@ -24,16 +24,20 @@ export interface ContextoNavegacion {
   cargandoUsuario: boolean;
 }
 type TemaIluminacion = 'day' | 'night';
-type EstiloVisual = 'classic' | 'adults' | 'children';
+type EstiloVisual = 'classic' | 'adults' | 'youth' | 'children';
 type EscalaTexto = 100 | 112 | 125;
+type Contraste = 'normal' | 'alto';
 
 const leerTemaInicial = (): TemaIluminacion =>
   document.documentElement.dataset.theme === 'night' ? 'night' : 'day';
 
 const leerEstiloInicial = (): EstiloVisual => {
   const estilo = document.documentElement.dataset.palette;
-  return estilo === 'adults' || estilo === 'children' ? estilo : 'classic';
+  return estilo === 'adults' || estilo === 'youth' || estilo === 'children' ? estilo : 'classic';
 };
+
+const leerContrasteInicial = (): Contraste =>
+  document.documentElement.dataset.contrast === 'high' ? 'alto' : 'normal';
 
 const leerEscalaInicial = (): EscalaTexto => {
   const escala = Number(document.documentElement.dataset.fontScale);
@@ -49,6 +53,7 @@ const NavegacionModulos = () => {
   const [tema, setTema] = useState<TemaIluminacion>(leerTemaInicial);
   const [estilo, setEstilo] = useState<EstiloVisual>(leerEstiloInicial);
   const [escalaTexto, setEscalaTexto] = useState<EscalaTexto>(leerEscalaInicial);
+  const [contraste, setContraste] = useState<Contraste>(leerContrasteInicial);
 
   useEffect(() => {
     let activo = true;
@@ -268,6 +273,16 @@ const NavegacionModulos = () => {
     }
   };
 
+  const cambiarContraste = (nuevoContraste: Contraste): void => {
+    document.documentElement.dataset.contrast = nuevoContraste === 'alto' ? 'high' : 'normal';
+    setContraste(nuevoContraste);
+    try {
+      localStorage.setItem('auxiliatorias-contrast', nuevoContraste);
+    } catch {
+      // La preferencia se mantiene activa durante esta sesión.
+    }
+  };
+
   return (
     <div className="min-h-screen bg-surface-page text-content-primary">
       <header className="border-b border-line-default bg-surface-card">
@@ -321,7 +336,20 @@ const NavegacionModulos = () => {
               >
                 <option value="classic">Clásico</option>
                 <option value="adults">Adultos</option>
+                <option value="youth">Jóvenes</option>
                 <option value="children">Niños</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-secondary">Contraste</span>
+              <select
+                aria-label="Contraste de la interfaz"
+                className="field-input min-h-10 w-auto py-1"
+                onChange={(event) => cambiarContraste(event.target.value as Contraste)}
+                value={contraste}
+              >
+                <option value="normal">Normal</option>
+                <option value="alto">Alto</option>
               </select>
             </label>
             {usuario && <BusquedaGlobalForm />}

@@ -10,6 +10,7 @@
         try {
           const savedTheme = localStorage.getItem('auxiliatorias-theme');
           const savedPalette = localStorage.getItem('auxiliatorias-palette');
+          const savedContrast = localStorage.getItem('auxiliatorias-contrast');
           const savedFontScale = localStorage.getItem('auxiliatorias-font-scale');
           root.dataset.theme =
             savedTheme === 'day' || savedTheme === 'night'
@@ -18,7 +19,10 @@
                 ? 'night'
                 : 'day';
           root.dataset.palette =
-            savedPalette === 'adults' || savedPalette === 'children' ? savedPalette : 'classic';
+            savedPalette === 'adults' || savedPalette === 'youth' || savedPalette === 'children'
+              ? savedPalette
+              : 'classic';
+          root.dataset.contrast = savedContrast === 'alto' ? 'high' : 'normal';
           root.dataset.fontScale =
             savedFontScale === '112' || savedFontScale === '125' ? savedFontScale : '100';
           root.style.fontSize = `${root.dataset.fontScale}%`;
@@ -27,6 +31,7 @@
             ? 'night'
             : 'day';
           root.dataset.palette = 'classic';
+          root.dataset.contrast = 'normal';
           root.dataset.fontScale = '100';
           root.style.fontSize = '100%';
         }
