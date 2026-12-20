@@ -78,7 +78,10 @@ const CatalogosPage = ({ modo = 'list' }: { modo?: 'list' | 'create' | 'edit' | 
       setError('Catálogo no disponible.');
       return;
     }
-    if (modo === 'list') {
+    if (modo === 'create') {
+      reset(Object.fromEntries(config.campos.map((field) => [field.nombre, ''])));
+      setError('');
+    } else if (modo === 'list') {
       void apiClient
         .get<Paginated>(endpoint, { params: { page: pagina } })
         .then(({ data }) => setRows(data))
@@ -225,7 +228,7 @@ const CatalogosPage = ({ modo = 'list' }: { modo?: 'list' | 'create' | 'edit' | 
             </div>
           </form>
         ) : (
-          <p className="mt-5 text-secondary">No tiene privilegios para esta operaciÃ³n.</p>
+          <p className="mt-5 text-secondary">No tiene privilegios para esta operación.</p>
         )}
       </section>
     </main>

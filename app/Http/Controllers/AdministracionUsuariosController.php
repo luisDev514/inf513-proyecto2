@@ -9,6 +9,7 @@ use App\Models\Docente;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\User;
+use App\Services\AutorizacionRolPrivilegio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -17,18 +18,19 @@ use Illuminate\Validation\ValidationException;
 
 class AdministracionUsuariosController extends Controller
 {
-    public function permisos(Request $request)
+    public function permisos(Request $request, AutorizacionRolPrivilegio $autorizacion)
     {
         $usuario = $request->user();
+        $privilegios = $autorizacion->matriz($usuario);
+        $puede = fn (string $accion): bool => $privilegios['Usuarios'][$accion] ?? false;
 
         return response()->json(['data' => [
-            'listar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Listar']),
-            'consultar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Consultar']),
-            'registrar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Registrar']),
-            'editar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Editar']),
-            'docentes' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Listar'])
-                || Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Registrar']),
-            'validar' => Gate::forUser($usuario)->allows('privilege', ['Usuarios', 'Validar']),
+            'listar' => $puede('Listar'),
+            'consultar' => $puede('Consultar'),
+            'registrar' => $puede('Registrar'),
+            'editar' => $puede('Editar'),
+            'docentes' => $puede('Listar') || $puede('Registrar'),
+            'validar' => $puede('Validar'),
         ]]);
     }
 

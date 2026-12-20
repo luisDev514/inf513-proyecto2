@@ -44,6 +44,26 @@ const leerEscalaInicial = (): EscalaTexto => {
   return escala === 112 || escala === 125 ? escala : 100;
 };
 
+let solicitudPermisosNavegacion: Promise<RespuestaPermisosNavegacion> | null = null;
+
+const obtenerPermisosNavegacion = (): Promise<RespuestaPermisosNavegacion> => {
+  if (!solicitudPermisosNavegacion) {
+    solicitudPermisosNavegacion = apiClient
+      .get<{ data: RespuestaPermisosNavegacion }>(ApiEndpoints.PERMISOS_NAVEGACION)
+      .then(({ data }) => data.data);
+    void solicitudPermisosNavegacion.then(
+      () => {
+        solicitudPermisosNavegacion = null;
+      },
+      () => {
+        solicitudPermisosNavegacion = null;
+      },
+    );
+  }
+
+  return solicitudPermisosNavegacion;
+};
+
 const NavegacionModulos = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,14 +79,13 @@ const NavegacionModulos = () => {
     let activo = true;
     const cargar = async (): Promise<void> => {
       try {
-        const usuarioActual = await getCurrentUser();
+        const [usuarioActual, permisosNavegacion] = await Promise.all([
+          getCurrentUser(),
+          obtenerPermisosNavegacion(),
+        ]);
         if (!activo) return;
         setUsuario(usuarioActual);
-        const { data: respuestaPermisos } = await apiClient.get<{
-          data: RespuestaPermisosNavegacion;
-        }>(ApiEndpoints.PERMISOS_NAVEGACION);
-        if (!activo) return;
-        const permisos = respuestaPermisos.data.privilegios;
+        const permisos = permisosNavegacion.privilegios;
         const puede = (funcionalidad: string, accion: string): boolean =>
           permisos[funcionalidad]?.[accion] === true;
         setGrupos([
@@ -180,7 +199,7 @@ const NavegacionModulos = () => {
               {
                 etiqueta: 'Mis evaluaciones',
                 ruta: '/evaluaciones/mias',
-                visible: respuestaPermisos.data.es_docente && puede('Evaluaciones', 'Listar'),
+                visible: permisosNavegacion.es_docente && puede('Evaluaciones', 'Listar'),
               },
             ],
           },
@@ -433,7 +452,10 @@ const NavegacionModulos = () => {
           )}
         </aside>
         <div className="min-w-0 flex-1">
-          <Outlet context={{ usuario, cargandoUsuario } satisfies ContextoNavegacion} />
+          <Outlet
+            key={`${location.pathname}${location.search}${location.hash}`}
+            context={{ usuario, cargandoUsuario } satisfies ContextoNavegacion}
+          />
         </div>
       </div>
     </div>

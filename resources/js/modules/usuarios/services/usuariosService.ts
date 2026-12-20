@@ -15,6 +15,8 @@ interface Respuesta<T> {
   data: T;
 }
 
+let solicitudPermisosUsuarios: Promise<PermisosUsuarios> | null = null;
+
 export const listarUsuarios = async (pagina: number): Promise<ListaUsuarios> => {
   const respuesta = await apiClient.get<ListaUsuarios>(ApiEndpoints.USUARIOS, {
     params: { page: pagina },
@@ -40,11 +42,22 @@ export const editarDocente = async (idPersona: number, datos: ValoresDocente): P
   await apiClient.put(endpointConParametros(ApiEndpoints.DOCENTE, { idPersona }), datos);
 };
 
-export const obtenerPermisosUsuarios = async (): Promise<PermisosUsuarios> => {
-  const respuesta = await apiClient.get<Respuesta<PermisosUsuarios>>(
-    ApiEndpoints.USUARIOS_PERMISOS,
-  );
-  return respuesta.data.data;
+export const obtenerPermisosUsuarios = (): Promise<PermisosUsuarios> => {
+  if (!solicitudPermisosUsuarios) {
+    solicitudPermisosUsuarios = apiClient
+      .get<Respuesta<PermisosUsuarios>>(ApiEndpoints.USUARIOS_PERMISOS)
+      .then(({ data }) => data.data);
+    void solicitudPermisosUsuarios.then(
+      () => {
+        solicitudPermisosUsuarios = null;
+      },
+      () => {
+        solicitudPermisosUsuarios = null;
+      },
+    );
+  }
+
+  return solicitudPermisosUsuarios;
 };
 
 export const listarPersonasDisponibles = async (): Promise<PersonaDisponible[]> => {

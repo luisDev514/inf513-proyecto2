@@ -430,7 +430,7 @@ const EvaluacionesMiasPage = () => {
                               className="text-link"
                               to={`/evaluaciones/calificar/${p.id_postulacion}/${group.asignacion.id_asignacion_evaluador}`}
                             >
-                              Registrar calificaciÃ³n
+                              Registrar calificación
                             </Link>
                           ) : (
                             'Programada'
