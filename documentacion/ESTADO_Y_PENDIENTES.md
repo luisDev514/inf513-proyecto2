@@ -62,15 +62,12 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 
 ### Brechas funcionales identificadas
 
-
-
-
 - Confirmar en R05 que la política conservadora implementada (solo estado Publicada, antes de la fecha de evaluación y sin evaluaciones registradas) coincide con la transición aprobada; R05 no estuvo disponible en el repositorio para verificarla.
 
 ### Límites que requieren decisión del modelo
 
 - La auditoría de la transcripción inicial de méritos y la identificación del usuario que publica resultados no están soportadas por las relaciones/campos de V11 descritos en este estado. No añadir entidades ni columnas sin aprobación del modelo.
-- V11 no contiene entidades para contador de visitas ni log general. Los modelos conceptuales V4 y físico V12 incorporan páginas contables relacionadas con actividades, incluidos eventos de autenticación, cambios de contraseña y operaciones CRUD. V3 y V11 permanecen intactos. V12 es una especificación estructural, no un script de reconstrucción; las migraciones y cambios del sistema quedan para la etapa posterior.
+- V11 no contiene entidades de visita ni log general; V4/V12 las aprobaron. V3/V11 permanecen intactos. V12 es estructural y se implementa mediante migración incremental no destructiva.
 
 ### Verificaciones y entregables pendientes
 
@@ -81,8 +78,22 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 ## 6. Próximos pasos
 
 1. Confirmar en R05 la transición de cancelación implementada, sin alterar V11.
-2. En una etapa posterior, implementar V12 en el sistema mediante cambios no destructivos y registrar operaciones con el log de actividad.
+2. Verificar en el entorno de demostración el contador por ruta base y revisar que los eventos de autenticación y operaciones se registren en el log de actividad.
 3. Completar las verificaciones visuales y los entregables académicos que exija la rúbrica.
+
+### Contador de visitas y log de actividad (2026-12-20)
+
+- Se añadieron las tablas `Pagina` y `Log_Actividad` conforme a V12 mediante una migración incremental; `down` solo revierte estas dos tablas. En PostgreSQL se conserva `INET` y se aplican las restricciones de V12.
+- El endpoint de contador acepta únicamente rutas base configuradas, incrementa una vez por ruta y sesión y devuelve el total. El footer común de la SPA muestra el total; rutas desconocidas o con raíz no registrada no se contabilizan.
+- El middleware registra consultas y operaciones API con modelo, operación, estado, fecha, IP y usuario autenticado cuando existe. Login exitoso/fallido, cierre de sesión y restablecimiento de contraseña se registran explícitamente; no se almacenan secretos ni existe una operación ordinaria para alterar/eliminar logs.
+- Prueba Feature focalizada: 3 pruebas y 12 aserciones aprobadas (incremento por sesión, rechazo de ruta con ID y registro de actividad API). Falta validación visual y ejecución en PostgreSQL de demostración.
+
+### Código de carrera (2026-12-20)
+
+- Carrera admite `codigo` nullable, único y de hasta 30 caracteres, igual que Materia. Está integrado en API, formulario, listado, búsqueda global y datos de demostración.
+- Se versionaron los modelos como conceptual V5 y físico V13 sin sobrescribir V3/V4/V12. Una migración incremental añade la columna para conservar los datos existentes.
+- Pruebas focalizadas de CRUD y búsqueda: 3 aprobadas, 29 aserciones. TypeScript, ESLint, Pint, Prettier y build aprobaron; el build conserva una advertencia de bundle sobre 500 kB.
+- Migración aplicada únicamente a `auxiliares_desarrollo`; estado verificado como Ran. Los códigos existentes se mantienen NULL hasta que se editen o se ejecute el seeder local idempotente.
 
 ### Búsqueda global implementada
 

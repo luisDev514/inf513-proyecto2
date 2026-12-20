@@ -55,6 +55,7 @@ frontend sin recompilar:
 Terminal 1:
 
 ```powershell
+$env:XDEBUG_MODE = 'off'
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -69,6 +70,11 @@ los cambios al guardar. Si se detiene Vite, Laravel utiliza la última compilaci
 `public/spa/`; ejecute `npm run build` para actualizarla. También se puede usar `http://127.0.0.1:5173/login`,
 que reenvía las rutas API a Laravel. Mantenga el mismo hostname durante la sesión por las cookies de
 Sanctum.
+
+Para depurar paso a paso, quite `XDEBUG_MODE=off` y configure el IDE para escuchar en el puerto 9003. Xdebug está configurado en algunos entornos locales para intentar conectarse en cada petición;
+si el IDE no escucha, esa espera se suma a las llamadas. El servidor de desarrollo de PHP también
+atiende solicitudes de forma secuencial en Windows, por lo que conviene evitar llamadas duplicadas.
+La interfaz comparte las peticiones simultáneas de permisos y del contador para reducir esa cola.
 
 El formulario de inicio de sesión solicita **nombre de usuario** y contraseña. Todas las cuentas de
 la tabla son ficticias y comparten la contraseña local `DemoLocal2026!`:
@@ -93,7 +99,7 @@ La matriz del administrador está en **Administración → Roles y privilegios**
   crear una cuenta institucional desde **Usuarios → Nuevo usuario**. La recuperación de contraseña
   está enlazada desde login; con `MAIL_MAILER=log`, el mensaje de prueba queda en
   `storage/logs/laravel.log`.
-- **CU2 — Parámetros:** revisar carreras y materias, aulas, turnos, tipos de laboratorio, áreas,
+- **CU2 — Parámetros:** registrar carreras con código opcional, revisar carreras y materias, aulas, turnos, tipos de laboratorio, áreas,
   tipos documentales, requisitos y ofertas. Las convocatorias 901–903 muestran estados diferentes.
 - **CU3 — Postulaciones:** entrar como `demo-postulante`; en **Postulaciones → Ofertas disponibles**,
   consultar ofertas abiertas y revisar postulaciones y documentos propios.
