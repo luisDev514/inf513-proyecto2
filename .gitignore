@@ -24,6 +24,12 @@
 /documentacion/*
 !/documentacion/ESTADO_Y_PENDIENTES.md
 !/documentacion/GUIA_DE_DEMOSTRACION.md
+!/documentacion/modelos/
+/documentacion/modelos/*
+!/documentacion/modelos/README.md
+!/documentacion/modelos/modelo_conceptual_eer_auxiliares_v3.puml
+!/documentacion/modelos/modelo_conceptual_eer_auxiliares_v4.puml
+!/documentacion/modelos/modelo_fisico_postgresql_auxiliares_v12.puml
 /.composer-cache
 Homestead.json
 Homestead.yaml

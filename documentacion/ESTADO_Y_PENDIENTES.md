@@ -1,5 +1,13 @@
 # Estado y pendientes del proyecto
 
+## Correcciones de funcionalidades existentes (2026-12-16)
+
+- El selector visual incluye las paletas Clásico, Adultos, Jóvenes y Niños; se agregó un control persistente de contraste alto compatible con los modos día/noche. Las preferencias se aplican antes de montar la SPA.
+- Laravel y el entorno de ejemplo utilizan español como idioma y respaldo. Se añadieron mensajes de validación comunes y nombres legibles para campos; las reglas específicas conservan los mensajes ya definidos en cada formulario.
+- Verificación: TypeScript, ESLint, Pint, diff check, dos pruebas focalizadas y build aprobaron. El build reportó advertencias no bloqueantes de anotaciones de Zod y tamaño del bundle.
+- Dashboard de inicio conectado a un endpoint compacto, con filtros por convocatoria, tipo y oferta; indicadores, avance y tablas se devuelven por bloques autorizados y se calculan desde datos existentes. Incluye estado vacío y enlaces a reportes/seguimiento.
+- Verificación del dashboard: DashboardTest aprobó 7 pruebas y 47 aserciones; typecheck, lint, Pint y build aprobaron. El bundle excede 500 kB y Zod conserva advertencias no bloqueantes.
+
 ## Cierre visual y preparación de despliegue (2026-11-30)
 
 - Implementadas preferencias independientes de iluminación (día/noche) y paleta (Clásico/Adultos/Niños), guardadas en `localStorage` y aplicadas antes de cargar la SPA. Las seis combinaciones conservan las variables semánticas y las clases visuales existentes.
@@ -62,19 +70,18 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 ### Límites que requieren decisión del modelo
 
 - La auditoría de la transcripción inicial de méritos y la identificación del usuario que publica resultados no están soportadas por las relaciones/campos de V11 descritos en este estado. No añadir entidades ni columnas sin aprobación del modelo.
-- El registro de visitas, contador visible, eventos de acceso con IP y recursos más consultados aparecen en `AGENTS.md`, pero no se identificó estructura equivalente en V11. Definir una solución compatible antes de implementarlos.
+- V11 no contiene entidades para contador de visitas ni log general. Los modelos conceptuales V4 y físico V12 incorporan páginas contables relacionadas con actividades, incluidos eventos de autenticación, cambios de contraseña y operaciones CRUD. V3 y V11 permanecen intactos. V12 es una especificación estructural, no un script de reconstrucción; las migraciones y cambios del sistema quedan para la etapa posterior.
 
 ### Verificaciones y entregables pendientes
 
 - Completar una revisión visual de los flujos con las cuentas y escenarios locales de demostración.
 - Revisar accesibilidad integral; se agregó al layout el control de tamaño de texto Normal/Grande/Muy grande, persistente por navegador.
-- Implementar el dashboard analítico de inicio; Reportes conserva los reportes y estadísticas del CU8.
 - Completar y revisar los entregables PUDS pendientes (especificaciones textuales de CU, diagrama general, paquetes/despliegue y manuales/informe según la rúbrica). Los diagramas actuales se describen como preliminares en `documentacion/modelos/README.md`.
 
 ## 6. Próximos pasos
 
 1. Confirmar en R05 la transición de cancelación implementada, sin alterar V11.
-2. Definir con aprobación del modelo cómo cubrir auditorías y métricas de acceso/visitas no soportadas por V11.
+2. En una etapa posterior, implementar V12 en el sistema mediante cambios no destructivos y registrar operaciones con el log de actividad.
 3. Completar las verificaciones visuales y los entregables académicos que exija la rúbrica.
 
 ### Búsqueda global implementada

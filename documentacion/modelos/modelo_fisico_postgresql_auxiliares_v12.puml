@@ -1,0 +1,399 @@
+@startuml modelo_fisico_postgresql_auxiliares_v12
+title Modelo físico V12 - PostgreSQL\nSistema de Gestión de Auxiliares FICCT-UAGRM
+left to right direction
+skinparam classAttributeIconSize 0
+hide methods
+hide empty members
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+package "01 Personas y seguridad" {
+entity persona {
+* id_persona : BIGINT <<PK>>
+--
+numero_documento : VARCHAR(30)
+nombres : VARCHAR(120)
+apellidos : VARCHAR(120)
+correo : VARCHAR(180)
+telefono : VARCHAR(30)
+}
+entity docente {
+* id_persona : BIGINT <<PK, FK>>
+}
+entity postulante {
+* id_persona : BIGINT <<PK, FK>>
+}
+entity rol {
+* id_rol : BIGINT <<PK>>
+--
+nombre : VARCHAR(80) <<UQ>>
+descripcion : VARCHAR(255)
+}
+entity usuario {
+* id_usuario : BIGINT <<PK>>
+--
+id_persona : BIGINT <<FK, UQ>>
+id_rol : BIGINT <<FK>>
+nombre_usuario : VARCHAR(80) <<UQ>>
+correo_acceso : VARCHAR(180)
+password_hash : VARCHAR(255)
+estado : VARCHAR(20)
+}
+entity pagina {
+* ruta_base : VARCHAR(255) <<PK>>
+--
+total_visitas : BIGINT <<NOT NULL, DEFAULT 0, CHECK >= 0>>
+}
+entity log_actividad {
+* id_actividad : BIGINT <<PK, GENERATED>>
+--
+id_usuario : BIGINT <<FK, NULL>>
+ruta_base : VARCHAR(255) <<FK, NULL>>
+modelo : VARCHAR(120) <<NULL>>
+operacion : VARCHAR(60) <<NOT NULL>>
+id_registro_afectado : BIGINT <<NULL>>
+fecha_hora : TIMESTAMP <<NOT NULL>>
+resultado : VARCHAR(10) <<NOT NULL, CHECK IN ('Exito', 'Fallo')>>
+direccion_ip : INET <<NULL>>
+CHECK (ruta_base IS NOT NULL OR modelo IS NOT NULL)
+}
+entity funcionalidad {
+* id_funcionalidad : BIGINT <<PK>>
+--
+nombre : VARCHAR(100) <<UQ>>
+descripcion : VARCHAR(255)
+}
+entity accion {
+* id_accion : BIGINT <<PK>>
+--
+nombre : VARCHAR(80) <<UQ>>
+descripcion : VARCHAR(255)
+}
+entity privilegio {
+* id_privilegio : BIGINT <<PK>>
+--
+id_funcionalidad : BIGINT <<FK>>
+id_accion : BIGINT <<FK>>
+efecto : VARCHAR(10)
+}
+entity rol_privilegio {
+* id_rol : BIGINT <<PK, FK>>
+* id_privilegio : BIGINT <<PK, FK>>
+}
+persona ||--|| docente
+persona ||--|| postulante
+persona ||--|| usuario
+rol ||--o{ usuario
+funcionalidad ||--o{ privilegio
+accion ||--o{ privilegio
+rol ||--o{ rol_privilegio
+privilegio ||--o{ rol_privilegio
+usuario |o--o{ log_actividad : actor
+pagina |o--o{ log_actividad : pagina consultada
+}
+
+package "02 Estructura académica" {
+entity carrera {
+* id_carrera : BIGINT <<PK>>
+--
+nombre : VARCHAR(120) <<UQ>>
+}
+entity materia {
+* id_materia : BIGINT <<PK>>
+--
+codigo : VARCHAR(30) <<UQ>>
+nombre : VARCHAR(160)
+}
+entity carrera_materia {
+* id_carrera : BIGINT <<PK, FK>>
+* id_materia : BIGINT <<PK, FK>>
+}
+entity tipo_laboratorio {
+* id_tipo_laboratorio : BIGINT <<PK>>
+--
+nombre : VARCHAR(100) <<UQ>>
+}
+entity area_conocimiento {
+* id_area_conocimiento : BIGINT <<PK>>
+--
+nombre : VARCHAR(120) <<UQ>>
+}
+entity aula {
+* id_aula : BIGINT <<PK>>
+--
+nombre : VARCHAR(100)
+}
+entity horario {
+* id_horario : BIGINT <<PK>>
+--
+hora_inicio : TIME
+hora_fin : TIME
+}
+entity turno {
+* id_turno : BIGINT <<PK>>
+--
+id_horario : BIGINT <<FK>>
+id_aula : BIGINT <<FK>>
+}
+carrera ||--o{ carrera_materia
+materia ||--o{ carrera_materia
+horario ||--o{ turno
+aula ||--o{ turno
+}
+
+package "03 Convocatorias y ofertas" {
+entity convocatoria {
+* id_convocatoria : BIGINT <<PK>>
+--
+numero : INTEGER
+gestion : SMALLINT
+estado : VARCHAR(30)
+fecha_apertura : TIMESTAMP
+fecha_cierre : TIMESTAMP
+fecha_inicio_evaluacion : TIMESTAMP
+fecha_publicacion_resultados : TIMESTAMP
+fecha_finalizacion : TIMESTAMP
+max_postulaciones : SMALLINT
+}
+entity oferta_auxiliatura {
+* id_oferta : BIGINT <<PK>>
+--
+id_convocatoria : BIGINT <<FK>>
+cantidad_plazas : SMALLINT
+}
+entity oferta_catedra {
+* id_oferta : BIGINT <<PK, FK>>
+--
+id_materia : BIGINT <<FK>>
+}
+entity oferta_sala_computo {
+* id_oferta : BIGINT <<PK, FK>>
+--
+id_tipo_laboratorio : BIGINT <<FK>>
+}
+entity area_oferta {
+* id_area_oferta : BIGINT <<PK>>
+--
+id_oferta : BIGINT <<FK>>
+id_area_conocimiento : BIGINT <<FK>>
+ponderacion : NUMERIC(5,2)
+}
+entity oferta_turno {
+* id_oferta_turno : BIGINT <<PK>>
+--
+id_oferta : BIGINT <<FK>>
+id_turno : BIGINT <<FK>>
+}
+convocatoria ||--o{ oferta_auxiliatura
+oferta_auxiliatura ||--o| oferta_catedra
+oferta_auxiliatura ||--o| oferta_sala_computo
+materia ||--o{ oferta_catedra
+tipo_laboratorio ||--o{ oferta_sala_computo
+oferta_sala_computo ||--o{ area_oferta
+area_conocimiento ||--o{ area_oferta
+oferta_sala_computo ||--o{ oferta_turno
+turno ||--o{ oferta_turno
+}
+
+package "04 Requisitos, documentos y postulaciones" {
+entity requisito {
+* id_requisito : BIGINT <<PK>>
+--
+nombre : VARCHAR(160)
+descripcion : TEXT
+tipo_aplicacion : VARCHAR(30)
+tipo_acreditacion : VARCHAR(40)
+}
+entity convocatoria_requisito {
+* id_convocatoria_requisito : BIGINT <<PK>>
+--
+id_convocatoria : BIGINT <<FK>>
+id_requisito : BIGINT <<FK>>
+nombre : VARCHAR(160)
+descripcion : TEXT
+tipo_aplicacion : VARCHAR(30)
+tipo_acreditacion : VARCHAR(40)
+}
+entity tipo_documento {
+* id_tipo_documento : BIGINT <<PK>>
+--
+nombre : VARCHAR(150) <<UQ>>
+descripcion : VARCHAR(255)
+}
+entity documento_postulacion {
+* id_documento : BIGINT <<PK>>
+--
+id_postulante : BIGINT <<FK>>
+id_convocatoria : BIGINT <<FK>>
+id_tipo_documento : BIGINT <<FK>>
+archivo : VARCHAR(500)
+fecha_carga : TIMESTAMP
+}
+entity postulacion {
+* id_postulacion : BIGINT <<PK>>
+--
+id_postulante : BIGINT <<FK>>
+id_oferta : BIGINT <<FK>>
+id_usuario_revisor : BIGINT <<FK, NULL>>
+estado_habilitacion : VARCHAR(20)
+fecha_habilitacion : TIMESTAMP <<NULL>>
+observacion_habilitacion : TEXT
+puntaje_meritos : NUMERIC(5,2) <<NULL>>
+puntaje_examen : NUMERIC(5,2) <<NULL>>
+puntaje_final : NUMERIC(5,2) <<NULL>>
+}
+entity verificacion_requisito {
+* id_verificacion : BIGINT <<PK>>
+--
+id_postulacion : BIGINT <<FK>>
+id_convocatoria_requisito : BIGINT <<FK>>
+estado : VARCHAR(20)
+observaciones : TEXT
+fecha_verificacion : TIMESTAMP <<NULL>>
+id_usuario_responsable : BIGINT <<FK>>
+}
+entity verificacion_documento {
+* id_verificacion : BIGINT <<PK, FK>>
+* id_documento : BIGINT <<PK, FK>>
+}
+convocatoria ||--o{ convocatoria_requisito
+requisito ||--o{ convocatoria_requisito
+postulante ||--o{ documento_postulacion
+convocatoria ||--o{ documento_postulacion
+tipo_documento ||--o{ documento_postulacion
+postulante ||--o{ postulacion
+oferta_auxiliatura ||--o{ postulacion
+usuario |o--o{ postulacion : revisor
+postulacion ||--o{ verificacion_requisito
+convocatoria_requisito ||--o{ verificacion_requisito
+usuario ||--o{ verificacion_requisito : responsable
+verificacion_requisito ||--o{ verificacion_documento
+documento_postulacion ||--o{ verificacion_documento
+}
+
+package "05 Evaluaciones y asignaciones" {
+entity asignacion_evaluador {
+* id_asignacion_evaluador : BIGINT <<PK>>
+--
+id_oferta : BIGINT <<FK>>
+id_area_oferta : BIGINT <<FK, NULL>>
+id_docente_titular : BIGINT <<FK>>
+id_docente_suplente : BIGINT <<FK, NULL>>
+}
+entity evaluacion {
+* id_evaluacion : BIGINT <<PK>>
+--
+id_postulacion : BIGINT <<FK>>
+id_asignacion_evaluador : BIGINT <<FK>>
+fecha_programada : TIMESTAMP
+fecha_realizacion : TIMESTAMP <<NULL>>
+calificacion : NUMERIC(5,2) <<NULL>>
+evidencia_examen : VARCHAR(500) <<NULL>>
+estado : VARCHAR(20)
+id_docente_calificador : BIGINT <<FK, NULL>>
+id_usuario_registro : BIGINT <<FK, NULL>>
+}
+entity reprogramacion_evaluacion {
+* id_reprogramacion : BIGINT <<PK>>
+--
+id_evaluacion : BIGINT <<FK>>
+fecha_anterior : TIMESTAMP
+fecha_nueva : TIMESTAMP
+motivo : TEXT
+fecha_registro : TIMESTAMP
+id_usuario : BIGINT <<FK>>
+}
+entity auditoria_calificacion {
+* id_auditoria : BIGINT <<PK>>
+--
+id_evaluacion : BIGINT <<FK, UQ>>
+valor_anterior : NUMERIC(5,2)
+valor_nuevo : NUMERIC(5,2)
+justificacion : TEXT
+fecha : TIMESTAMP
+id_usuario : BIGINT <<FK>>
+}
+oferta_auxiliatura ||--o{ asignacion_evaluador
+area_oferta |o--o{ asignacion_evaluador
+docente ||--o{ asignacion_evaluador : titular
+docente |o--o{ asignacion_evaluador : suplente
+postulacion ||--o{ evaluacion
+asignacion_evaluador ||--o{ evaluacion
+docente |o--o{ evaluacion : calificador
+usuario |o--o{ evaluacion : registra
+evaluacion ||--o{ reprogramacion_evaluacion
+usuario ||--o{ reprogramacion_evaluacion
+evaluacion ||--o| auditoria_calificacion
+usuario ||--o{ auditoria_calificacion
+}
+
+package "06 Resultados y designaciones" {
+entity ejecucion_calculo_resultados {
+* id_ejecucion : BIGINT <<PK>>
+--
+id_convocatoria : BIGINT <<FK>>
+id_usuario : BIGINT <<FK>>
+fecha_ejecucion : TIMESTAMP
+estado : VARCHAR(20)
+}
+entity designacion {
+* id_designacion : BIGINT <<PK>>
+--
+id_postulacion : BIGINT <<FK, UQ>>
+id_oferta_turno : BIGINT <<FK, NULL>>
+fecha_inicio : DATE
+fecha_fin : DATE <<NULL>>
+eliminado : BOOLEAN
+fecha_eliminacion : TIMESTAMP <<NULL>>
+justificacion_eliminacion : TEXT
+id_usuario_designacion : BIGINT <<FK>>
+id_usuario_eliminacion : BIGINT <<FK, NULL>>
+}
+convocatoria ||--o{ ejecucion_calculo_resultados
+usuario ||--o{ ejecucion_calculo_resultados
+postulacion ||--o| designacion
+oferta_turno |o--o{ designacion
+usuario ||--o{ designacion : designa
+usuario |o--o{ designacion : elimina
+}
+
+note right of oferta_auxiliatura
+  Especialización total y disjunta:
+  cada oferta es Cátedra o Sala de Cómputo.
+end note
+note bottom of pagina
+  Una fila por ruta base canónica.
+  total_visitas aumenta como máximo una vez por
+  ruta base durante cada sesión; la sesión se
+  controla en la aplicación y no se persiste aquí.
+end note
+note bottom of log_actividad
+  Registra consultas, registro, edición, eliminación,
+  inicio/cierre de sesión y cambio/restablecimiento
+  de contraseña. resultado distingue éxito y fallo.
+  No se guardan contraseñas ni secretos.
+  id_registro_afectado no es FK polimórfica.
+  CHECK: ruta_base o modelo debe identificar el recurso.
+  Registros inmutables mediante operaciones ordinarias.
+end note
+note bottom of area_oferta
+  Solo aplica a ofertas de Sala de Cómputo.
+  Las ponderaciones por oferta suman 100 %.
+end note
+note bottom of asignacion_evaluador
+  Cátedra: una asignación por oferta, sin área.
+  Sala: una asignación por cada AreaOferta.
+  Suplente opcional y temporal.
+end note
+note bottom of evaluacion
+  Cátedra: una evaluación por postulación.
+  Sala: una evaluación por postulación y área.
+  Evidencia del examen opcional. Calificación 0–100.
+end note
+note bottom of designacion
+  Cátedra: sin turno.
+  Sala: turno obligatorio de la misma oferta.
+  Una postulación como máximo una designación,
+  incluso si se elimina lógicamente.
+end note
+@enduml
