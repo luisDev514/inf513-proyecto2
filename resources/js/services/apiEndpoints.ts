@@ -89,6 +89,7 @@ export const enum ApiEndpoints {
   REPORTES_PERMISOS = '/api/reportes/permisos',
   REPORTES = '/api/reportes',
   DASHBOARD = '/api/dashboard',
+  CONTADOR_VISITAS = '/api/paginas/visitas',
 }
 
 export const endpointConParametros = (

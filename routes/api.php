@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministracionUsuariosController;
 use App\Http\Controllers\AuthenticatedUserController;
 use App\Http\Controllers\BusquedaGlobalController;
 use App\Http\Controllers\CatalogosAdministrativosController;
+use App\Http\Controllers\ContadorPaginasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GestionCarrerasController;
 use App\Http\Controllers\GestionCatalogosCu2Controller;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Route;
 Route::post('/register', RegisterApplicantController::class)->middleware('throttle:10,1');
 Route::post('/forgot-password', [PasswordRecoveryController::class, 'solicitar'])->middleware('throttle:5,1');
 Route::post('/reset-password', [PasswordRecoveryController::class, 'restablecer'])->middleware('throttle:10,1');
+Route::get('/paginas/visitas', [ContadorPaginasController::class, 'mostrar'])
+    ->middleware(['web', 'throttle:120,1']);
 
 Route::middleware('auth:sanctum')->get('/user', AuthenticatedUserController::class);
 Route::middleware('auth:sanctum')->get('/navegacion/permisos', PermisosNavegacionController::class);

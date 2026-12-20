@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\RegistroActividad;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -25,7 +27,7 @@ class PasswordRecoveryController extends Controller
         return response()->json(['message' => 'Si la cuenta existe, recibirá instrucciones para restablecer su contraseña.']);
     }
 
-    public function restablecer(Request $request)
+    public function restablecer(Request $request, RegistroActividad $registro)
     {
         $data = $request->validate([
             'correo_acceso' => ['required', 'email', 'max:180'],
@@ -39,8 +41,13 @@ class PasswordRecoveryController extends Controller
         });
 
         if ($status !== Password::PASSWORD_RESET) {
+            $registro->registrar($request, 'RestablecimientoContrasena', 'Fallo', 'Usuario');
+
             return response()->json(['message' => 'El enlace no es válido, expiró o ya fue utilizado.'], 422);
         }
+
+        $usuarioId = User::query()->where('correo_acceso', $data['correo_acceso'])->value('id_usuario');
+        $registro->registrar($request, 'RestablecimientoContrasena', 'Exito', 'Usuario', $usuarioId);
 
         return response()->json(['message' => 'La contraseña se restableció correctamente.']);
     }
