@@ -50,6 +50,22 @@ class PublicarConvocatoriaController extends Controller
                     ]);
                 }
 
+                $aplicaciones = $tieneCatedra
+                    ? ['General', 'Cátedra']
+                    : ['General', 'Sala de Cómputo'];
+                $tieneRequisitoAplicable = DB::table('Convocatoria_Requisito')
+                    ->where('id_convocatoria', $convocatoria)
+                    ->whereIn('tipo_aplicacion', $aplicaciones)
+                    ->exists();
+
+                if (! $tieneRequisitoAplicable) {
+                    throw ValidationException::withMessages([
+                        'requisitos' => [
+                            'Cada oferta debe tener al menos un requisito aplicable antes de publicar la convocatoria.',
+                        ],
+                    ]);
+                }
+
                 if ($tieneSala) {
                     $centimos = (int) DB::table('Area_Oferta')
                         ->where('id_oferta', $oferta->id_oferta)

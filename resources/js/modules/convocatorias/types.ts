@@ -23,12 +23,22 @@ export interface RequisitoConvocatoria {
   tipo_acreditacion: string | null;
 }
 
+export interface RequisitoCatalogo {
+  id_requisito: number;
+  nombre: string;
+  descripcion: string | null;
+  tipo_aplicacion: TipoAplicacionRequisito | null;
+  tipo_acreditacion: string | null;
+}
+
 export interface PermisosRequisitosConvocatoria {
   listar: boolean;
   consultar: boolean;
   registrar: boolean;
   editar: boolean;
   configurable: boolean;
+  numero_convocatoria: number | null;
+  gestion_convocatoria: number | null;
 }
 
 export interface PermisosConvocatoria {
@@ -63,6 +73,8 @@ export interface PermisosOfertas {
   editar: boolean;
   configurable: boolean;
   estado_convocatoria: string | null;
+  numero_convocatoria: number | null;
+  gestion_convocatoria: number | null;
 }
 
 export interface CatalogosOferta {

@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../../services/api';
 import { RequisitoForm } from '../components/RequisitoForm';
-import { registrarRequisito, obtenerPermisosRequisitos } from '../services/requisitosService';
+import {
+  listarOpcionesRequisitos,
+  registrarRequisito,
+  obtenerPermisosRequisitos,
+} from '../services/requisitosService';
 import type { ValoresRequisitoConvocatoria } from '../esquemasRequisitos';
-import type { PermisosRequisitosConvocatoria } from '../types';
+import type { PermisosRequisitosConvocatoria, RequisitoCatalogo } from '../types';
 
 const CrearRequisitoPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const idConvocatoria = Number(id);
   const [permisos, setPermisos] = useState<PermisosRequisitosConvocatoria | null>(null);
+  const [catalogo, setCatalogo] = useState<RequisitoCatalogo[]>([]);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
 
@@ -22,7 +27,12 @@ const CrearRequisitoPage = () => {
     }
 
     obtenerPermisosRequisitos(idConvocatoria)
-      .then(setPermisos)
+      .then(async (permisosActuales) => {
+        setPermisos(permisosActuales);
+        if (permisosActuales.registrar) {
+          setCatalogo(await listarOpcionesRequisitos(idConvocatoria));
+        }
+      })
       .catch((error: unknown) => {
         setMensaje(error instanceof Error ? error.message : 'No fue posible verificar permisos.');
       })
@@ -56,7 +66,7 @@ const CrearRequisitoPage = () => {
         >
           Volver a requisitos
         </Link>
-        <h1 className="mt-4 text-2xl font-semibold">Nuevo requisito de convocatoria</h1>
+        <h1 className="mt-4 text-2xl font-semibold">Agregar requisito a la convocatoria</h1>
         {mensaje && (
           <p className="mt-4 text-sm text-rose-700" role="alert">
             {mensaje}
@@ -67,7 +77,7 @@ const CrearRequisitoPage = () => {
             Verificando permisos…
           </p>
         ) : permisos?.registrar ? (
-          <RequisitoForm modo="create" onSubmit={registrar} />
+          <RequisitoForm catalogo={catalogo} modo="create" onSubmit={registrar} />
         ) : permisos ? (
           <p className="mt-6" role="alert">
             No tiene privilegio para registrar requisitos en esta convocatoria.

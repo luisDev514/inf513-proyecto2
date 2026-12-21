@@ -10,6 +10,11 @@ export interface Turno {
   editable: boolean;
 }
 
+export interface AulaTurno {
+  id_aula: number;
+  nombre: string;
+}
+
 export interface PermisosTurnos {
   listar: boolean;
   consultar: boolean;

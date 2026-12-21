@@ -11,6 +11,7 @@ export { CrearRequisitoPage } from './pages/CrearRequisitoPage';
 export { RequisitoConvocatoriaPage } from './pages/RequisitoConvocatoriaPage';
 export { RequisitosConvocatoriaPage } from './pages/RequisitosConvocatoriaPage';
 export { OfertasConvocatoriaPage } from './pages/OfertasConvocatoriaPage';
+export { OfertaConvocatoriaFormPage } from './pages/OfertaConvocatoriaFormPage';
 export { AreasConocimientoPage, AreaConocimientoFormPage } from './AreasConocimientoPages';
 export { ConvocatoriaContextPage } from './pages/ConvocatoriaContextPage';
 export {

@@ -1,6 +1,10 @@
 import { apiClient } from '../../../services/api';
 import { ApiEndpoints, endpointConParametros } from '../../../services/apiEndpoints';
-import type { PermisosRequisitosConvocatoria, RequisitoConvocatoria } from '../types';
+import type {
+  PermisosRequisitosConvocatoria,
+  RequisitoCatalogo,
+  RequisitoConvocatoria,
+} from '../types';
 import type { ValoresRequisitoConvocatoria } from '../esquemasRequisitos';
 
 interface Respuesta<T> {
@@ -23,6 +27,17 @@ export const listarRequisitos = async (
 ): Promise<RequisitoConvocatoria[]> => {
   const ruta = endpointConParametros(ApiEndpoints.CONVOCATORIA_REQUISITOS, { idConvocatoria });
   const respuesta = await apiClient.get<Respuesta<RequisitoConvocatoria[]>>(ruta);
+
+  return respuesta.data.data;
+};
+
+export const listarOpcionesRequisitos = async (
+  idConvocatoria: number,
+): Promise<RequisitoCatalogo[]> => {
+  const ruta = endpointConParametros(ApiEndpoints.CONVOCATORIA_REQUISITOS_OPCIONES, {
+    idConvocatoria,
+  });
+  const respuesta = await apiClient.get<Respuesta<RequisitoCatalogo[]>>(ruta);
 
   return respuesta.data.data;
 };

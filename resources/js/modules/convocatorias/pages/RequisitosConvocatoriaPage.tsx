@@ -56,7 +56,8 @@ const RequisitosConvocatoriaPage = () => {
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">
-              Requisitos de la convocatoria {idConvocatoria}
+              Requisitos de la convocatoria {permisos?.numero_convocatoria ?? '—'}/
+              {permisos?.gestion_convocatoria ?? '—'}
             </h1>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
               Define requisitos generales o aplicables a una modalidad de oferta.

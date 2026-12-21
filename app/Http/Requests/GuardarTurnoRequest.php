@@ -24,7 +24,7 @@ class GuardarTurnoRequest extends FormRequest
         return [
             'hora_inicio' => ['required', 'date_format:H:i'],
             'hora_fin' => ['required', 'date_format:H:i'],
-            'aula' => ['required', 'string', 'max:100', 'not_regex:/^\s*$/'],
+            'id_aula' => ['required', 'integer', 'exists:Aula,id_aula'],
         ];
     }
 
@@ -67,10 +67,9 @@ class GuardarTurnoRequest extends FormRequest
             'hora_inicio.date_format' => 'La hora de inicio debe tener el formato HH:MM.',
             'hora_fin.required' => 'Indique la hora de finalización.',
             'hora_fin.date_format' => 'La hora de finalización debe tener el formato HH:MM.',
-            'aula.required' => 'Indique el aula.',
-            'aula.string' => 'El aula debe ser texto.',
-            'aula.max' => 'El aula no puede superar los 100 caracteres.',
-            'aula.not_regex' => 'El aula no puede estar vacía.',
+            'id_aula.required' => 'Seleccione un aula.',
+            'id_aula.integer' => 'Seleccione un aula válida.',
+            'id_aula.exists' => 'El aula seleccionada ya no está disponible.',
         ];
     }
 }

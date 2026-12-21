@@ -90,6 +90,21 @@ class GestionConvocatoriasController extends Controller
             abort_unless($registro->fecha_inicio_evaluacion && Carbon::parse($registro->fecha_inicio_evaluacion)->lte(now()), 409,
                 'La fecha de inicio de evaluación todavía no ha llegado o no fue configurada.');
 
+            abort_unless(DB::table('Oferta_auxiliatura')->where('id_convocatoria', $id)->exists(), 409,
+                'La convocatoria no tiene ofertas para evaluar.');
+            $unidadesSinEvaluador = DB::table('Oferta_auxiliatura as o')
+                ->where('o.id_convocatoria', $id)
+                ->where(function ($query): void {
+                    $query->where(function ($catedra): void {
+                        $catedra->whereExists(fn ($q) => $q->selectRaw('1')->from('Oferta_Catedra as oc')->whereColumn('oc.id_oferta', 'o.id_oferta'))
+                            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('Asignacion_Evaluador as ae')->whereColumn('ae.id_oferta', 'o.id_oferta')->whereNull('ae.id_area_oferta'));
+                    })->orWhereExists(fn ($q) => $q->selectRaw('1')->from('Area_Oferta as ao')->whereColumn('ao.id_oferta', 'o.id_oferta')
+                        ->whereNotExists(fn ($asignacion) => $asignacion->selectRaw('1')->from('Asignacion_Evaluador as ae')
+                            ->whereColumn('ae.id_oferta', 'ao.id_oferta')->whereColumn('ae.id_area_oferta', 'ao.id_area_oferta')));
+                })->exists();
+            abort_unless(! $unidadesSinEvaluador, 409,
+                'Asigne evaluadores a todas las ofertas y áreas antes de iniciar la evaluación.');
+
             $registro->forceFill(['estado' => 'En evaluación'])->save();
 
             return $registro->refresh();

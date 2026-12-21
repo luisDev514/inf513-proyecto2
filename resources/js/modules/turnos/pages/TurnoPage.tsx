@@ -6,6 +6,7 @@ import type { ValoresTurno } from '../esquemas';
 import {
   consultarTurno,
   editarTurno,
+  listarAulasTurno,
   obtenerPermisosTurnos,
   registrarTurno,
 } from '../services/turnosService';
@@ -20,9 +21,10 @@ const TurnoPage = ({ modo }: TurnoPageProps) => {
   const { idTurno } = useParams<{ idTurno: string }>();
   const identificador = Number(idTurno);
   const [turno, setTurno] = useState<Turno | null>(null);
+  const [aulas, setAulas] = useState<Awaited<ReturnType<typeof listarAulasTurno>>>([]);
   const [permisos, setPermisos] = useState<PermisosTurnos | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(modo !== 'create');
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     const cargar = async (): Promise<void> => {
@@ -32,7 +34,9 @@ const TurnoPage = ({ modo }: TurnoPageProps) => {
         if (modo === 'create') {
           if (!nuevosPermisos.registrar) {
             setMensaje('No tiene privilegio para registrar turnos.');
+            return;
           }
+          setAulas(await listarAulasTurno());
           return;
         }
         if (!Number.isInteger(identificador) || identificador < 1) {
@@ -43,7 +47,12 @@ const TurnoPage = ({ modo }: TurnoPageProps) => {
           setMensaje('No tiene privilegio para consultar turnos.');
           return;
         }
-        setTurno(await consultarTurno(identificador));
+        const [turnoActual, aulasDisponibles] = await Promise.all([
+          consultarTurno(identificador),
+          listarAulasTurno(),
+        ]);
+        setTurno(turnoActual);
+        setAulas(aulasDisponibles);
       } catch (error: unknown) {
         setMensaje(
           error instanceof ApiError && error.status === 404
@@ -114,6 +123,7 @@ const TurnoPage = ({ modo }: TurnoPageProps) => {
           <TurnoForm
             modo={modo}
             turno={turno}
+            aulas={aulas}
             puedeEditar={puedeEditar}
             onSubmit={modo === 'create' || puedeEditar ? guardar : undefined}
           />

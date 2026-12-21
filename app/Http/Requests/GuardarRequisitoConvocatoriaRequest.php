@@ -21,6 +21,7 @@ class GuardarRequisitoConvocatoriaRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'id_requisito' => ['sometimes', 'integer', 'exists:Requisito,id_requisito'],
             'nombre' => ['nullable', 'string', 'max:160'],
             'descripcion' => ['nullable', 'string'],
             'tipo_aplicacion' => ['required', 'string', Rule::in([

@@ -113,8 +113,8 @@ const ConvocatoriaForm = ({
             className="field-input"
             disabled={
               soloLectura ||
-              (modo === 'edit' &&
-                (campo === 'fecha_publicacion_resultados' || campo === 'fecha_finalizacion'))
+              campo === 'fecha_publicacion_resultados' ||
+              campo === 'fecha_finalizacion'
             }
             type="datetime-local"
             {...register(campo)}

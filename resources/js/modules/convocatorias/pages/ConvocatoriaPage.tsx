@@ -22,6 +22,7 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
   const [convocatoria, setConvocatoria] = useState<Convocatoria | null>(null);
   const [permisos, setPermisos] = useState<PermisosConvocatoria | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [tipoMensaje, setTipoMensaje] = useState<'success' | 'error'>('error');
   const [publicando, setPublicando] = useState(false);
   const [iniciandoEvaluacion, setIniciandoEvaluacion] = useState(false);
   const [cancelando, setCancelando] = useState(false);
@@ -76,8 +77,10 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     setGuardando(true);
     try {
       setConvocatoria(await editarConvocatoria(identificador, valores));
+      setTipoMensaje('success');
       setMensaje('La convocatoria se actualizó correctamente.');
     } catch (error: unknown) {
+      setTipoMensaje('error');
       setMensaje(
         error instanceof Error ? error.message : 'No fue posible actualizar la convocatoria.',
       );
@@ -97,8 +100,10 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     try {
       const actualizada = await publicarConvocatoria(identificador);
       setConvocatoria(actualizada);
+      setTipoMensaje('success');
       setMensaje('La convocatoria se publicó correctamente.');
     } catch (error: unknown) {
+      setTipoMensaje('error');
       setMensaje(
         error instanceof Error ? error.message : 'No fue posible publicar la convocatoria.',
       );
@@ -113,8 +118,10 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     setMensaje(null);
     try {
       setConvocatoria(await iniciarEvaluacionConvocatoria(identificador));
+      setTipoMensaje('success');
       setMensaje('La convocatoria pasó al estado En evaluación.');
     } catch (error: unknown) {
+      setTipoMensaje('error');
       setMensaje(error instanceof Error ? error.message : 'No fue posible iniciar la evaluación.');
     } finally {
       setIniciandoEvaluacion(false);
@@ -129,8 +136,10 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
     setMensaje(null);
     try {
       setConvocatoria(await cancelarConvocatoria(identificador));
+      setTipoMensaje('success');
       setMensaje('La convocatoria se canceló correctamente.');
     } catch (error: unknown) {
+      setTipoMensaje('error');
       setMensaje(
         error instanceof Error ? error.message : 'No fue posible cancelar la convocatoria.',
       );
@@ -160,7 +169,10 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
           {modo === 'view' ? 'Detalle de convocatoria' : 'Editar convocatoria'}
         </h1>
         {mensaje && (
-          <p className="mt-4 text-sm text-rose-700" role="alert">
+          <p
+            className={`mt-4 text-sm ${tipoMensaje === 'success' ? 'feedback-success' : 'feedback-error'}`}
+            role={tipoMensaje === 'success' ? 'status' : 'alert'}
+          >
             {mensaje}
           </p>
         )}

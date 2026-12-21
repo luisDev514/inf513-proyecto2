@@ -77,6 +77,7 @@ const ConvocatoriasPage = () => {
             ultimaPagina={ultimaPagina}
             puedeConsultar={permisos.consultar}
             puedeEditar={permisos.editar}
+            puedeRegistrar={permisos.registrar}
             onCambiarPagina={setPagina}
           />
         ) : permisos ? (

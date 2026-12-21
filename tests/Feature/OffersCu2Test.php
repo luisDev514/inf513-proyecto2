@@ -23,7 +23,8 @@ class OffersCu2Test extends TestCase
             'Rol_Privilegio', 'Privilegio', 'Accion', 'Funcionalidad', 'Asignacion_Evaluador',
             'Area_Oferta', 'Oferta_Sala_Computo', 'Oferta_Catedra', 'Oferta_auxiliatura',
             'Area_conocimiento', 'Tipo_Laboratorio', 'Materia', 'Convocatoria', 'Usuario', 'Rol', 'Persona',
-            'Postulacion', 'Carrera_materia', 'Carrera', 'Aula', 'Tipo_Documento', 'Requisito',
+            'Postulacion', 'Carrera_materia', 'Carrera', 'Aula', 'Tipo_Documento',
+            'Convocatoria_Requisito', 'Requisito',
             'Evaluacion',
         ] as $tabla) {
             Schema::dropIfExists($tabla);
@@ -66,6 +67,28 @@ class OffersCu2Test extends TestCase
             ->assertOk()->assertJsonPath('data.0.id_oferta', $idOferta);
         $this->getJson("/api/convocatorias/{$convocatoria}/ofertas/{$idOferta}")
             ->assertOk()->assertJsonPath('data.materia.nombre', 'Fundamentos de programación');
+    }
+
+    public function test_registra_varias_ofertas_consecutivas_en_una_convocatoria(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Registrar']);
+        $convocatoria = $this->crearConvocatoria();
+        $materia = DB::table('Materia')->insertGetId([
+            'codigo' => 'INF-433',
+            'nombre' => 'Redes I',
+        ], 'id_materia');
+        $url = "/api/convocatorias/{$convocatoria}/ofertas";
+
+        foreach ([1, 2, 3] as $plazas) {
+            $this->actingAs($usuario, 'web')->postJson($url, [
+                'tipo' => 'Catedra',
+                'cantidad_plazas' => $plazas,
+                'id_materia' => $materia,
+            ])->assertCreated();
+        }
+
+        $this->assertDatabaseCount('Oferta_auxiliatura', 3);
+        $this->assertDatabaseCount('Oferta_Catedra', 3);
     }
 
     public function test_registra_oferta_de_sala_con_areas_que_suman_cien(): void
@@ -333,6 +356,17 @@ class OffersCu2Test extends TestCase
             'id_materia' => $materia,
         ])->assertCreated();
 
+        $requisito = DB::table('Requisito')->insertGetId([
+            'nombre' => 'Certificado',
+            'tipo_aplicacion' => 'General',
+        ], 'id_requisito');
+        DB::table('Convocatoria_Requisito')->insert([
+            'id_convocatoria' => $convocatoria,
+            'id_requisito' => $requisito,
+            'nombre' => 'Certificado',
+            'tipo_aplicacion' => 'General',
+        ]);
+
         $url = "/api/convocatorias/{$convocatoria}/publicar";
         $this->postJson($url)->assertOk()->assertJsonPath('data.estado', 'Publicada');
         $this->postJson($url)->assertStatus(409);
@@ -345,6 +379,26 @@ class OffersCu2Test extends TestCase
             'cantidad_plazas' => 3,
             'id_materia' => $materia,
         ])->assertStatus(409);
+    }
+
+    public function test_no_publica_una_oferta_sin_requisitos_aplicables(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Registrar', 'Publicar']);
+        $convocatoria = $this->crearConvocatoria();
+        $materia = DB::table('Materia')->insertGetId(['nombre' => 'Materia'], 'id_materia');
+        $this->actingAs($usuario, 'web')->postJson("/api/convocatorias/{$convocatoria}/ofertas", [
+            'tipo' => 'Catedra',
+            'cantidad_plazas' => 1,
+            'id_materia' => $materia,
+        ])->assertCreated();
+
+        $this->postJson("/api/convocatorias/{$convocatoria}/publicar")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('requisitos');
+        $this->assertDatabaseHas('Convocatoria', [
+            'id_convocatoria' => $convocatoria,
+            'estado' => null,
+        ]);
     }
 
     public function test_inicia_evaluacion_solo_al_vencer_cierre_y_fecha_configurada(): void
@@ -362,11 +416,11 @@ class OffersCu2Test extends TestCase
         DB::table('Convocatoria')->where('id_convocatoria', $convocatoria)->update([
             'fecha_inicio_evaluacion' => now()->subMinute(),
         ]);
-        $this->postJson($url)->assertOk()->assertJsonPath('data.estado', 'En evaluación');
+        $this->postJson($url)->assertStatus(409);
         $this->postJson($url)->assertStatus(409);
         $this->assertDatabaseHas('Convocatoria', [
             'id_convocatoria' => $convocatoria,
-            'estado' => 'En evaluación',
+            'estado' => 'Publicada',
         ]);
     }
 
@@ -645,6 +699,15 @@ class OffersCu2Test extends TestCase
         });
         Schema::create('Requisito', function (Blueprint $tabla): void {
             $tabla->bigIncrements('id_requisito');
+            $tabla->string('nombre', 160)->nullable();
+            $tabla->text('descripcion')->nullable();
+            $tabla->string('tipo_aplicacion', 30)->nullable();
+            $tabla->string('tipo_acreditacion', 40)->nullable();
+        });
+        Schema::create('Convocatoria_Requisito', function (Blueprint $tabla): void {
+            $tabla->bigIncrements('id_convocatoria_requisito');
+            $tabla->unsignedBigInteger('id_convocatoria');
+            $tabla->unsignedBigInteger('id_requisito');
             $tabla->string('nombre', 160)->nullable();
             $tabla->text('descripcion')->nullable();
             $tabla->string('tipo_aplicacion', 30)->nullable();

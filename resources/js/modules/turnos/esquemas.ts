@@ -10,7 +10,7 @@ export const esquemaTurno = z
   .object({
     hora_inicio: z.string().regex(/^\d{2}:\d{2}$/, 'Indique la hora en formato HH:MM.'),
     hora_fin: z.string().regex(/^\d{2}:\d{2}$/, 'Indique la hora en formato HH:MM.'),
-    aula: z.string().trim().min(1, 'Indique el aula.').max(100, 'Máximo 100 caracteres.'),
+    id_aula: z.string().regex(/^\d+$/, 'Seleccione un aula.'),
   })
   .superRefine((valores, contexto) => {
     if (!/^\d{2}:\d{2}$/.test(valores.hora_inicio) || !/^\d{2}:\d{2}$/.test(valores.hora_fin)) {

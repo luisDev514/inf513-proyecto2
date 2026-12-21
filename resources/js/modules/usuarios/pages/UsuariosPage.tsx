@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Pagination } from '../../../components/Pagination';
 import {
-  consultarUsuario,
   decidirCuentaPostulante,
   listarUsuarios,
   obtenerPermisosUsuarios,
@@ -12,12 +11,10 @@ import { UsuariosTable } from '../components/UsuariosTable';
 
 const UsuariosPage = () => {
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const usuarioSolicitado = searchParams.get('detalle');
+  const navigate = useNavigate();
   const [usuarios, setUsuarios] = useState<UsuarioGestionado[]>([]);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
-  const [detalle, setDetalle] = useState<UsuarioGestionado | null>(null);
   const [pagina, setPagina] = useState(1);
   const [ultimaPagina, setUltimaPagina] = useState(1);
   const [permisos, setPermisos] = useState<PermisosUsuarios | null>(null);
@@ -36,21 +33,12 @@ const UsuariosPage = () => {
     }
   }, [pagina]);
 
-  const consultar = async (id: string): Promise<void> => {
-    try {
-      setDetalle(await consultarUsuario(id));
-    } catch (error: unknown) {
-      setMensaje(error instanceof Error ? error.message : 'No fue posible consultar el usuario.');
-    }
-  };
-
   const decidir = async (id: string, decision: 'Habilitado' | 'Descartado'): Promise<void> => {
     try {
       if (!window.confirm(`¿Confirma ${decision.toLowerCase()} esta cuenta?`)) return;
       await decidirCuentaPostulante(id, decision);
       setMensaje(`La cuenta fue marcada como ${decision.toLowerCase()}.`);
       await cargarUsuarios();
-      if (detalle?.id === id) setDetalle(null);
     } catch (error: unknown) {
       setMensaje(error instanceof Error ? error.message : 'No fue posible actualizar la cuenta.');
     }
@@ -70,15 +58,6 @@ const UsuariosPage = () => {
     if (estado?.mensaje) setMensaje(estado.mensaje);
   }, [location.state]);
 
-  useEffect(() => {
-    if (!usuarioSolicitado || !permisos?.consultar) return;
-    void consultarUsuario(usuarioSolicitado)
-      .then(setDetalle)
-      .catch((error: unknown) =>
-        setMensaje(error instanceof Error ? error.message : 'No fue posible consultar el usuario.'),
-      );
-  }, [permisos?.consultar, usuarioSolicitado]);
-
   return (
     <main className="page-surface">
       <section className="w-full rounded-3xl card-surface p-7">
@@ -95,12 +74,6 @@ const UsuariosPage = () => {
             {mensaje}
           </p>
         )}
-        {detalle && (
-          <aside className="mt-5 rounded-xl bg-slate-100 p-4 dark:bg-slate-800" aria-live="polite">
-            Detalle: {detalle.persona.nombres} {detalle.persona.apellidos} · {detalle.correo_acceso}{' '}
-            · {detalle.estado}
-          </aside>
-        )}
         {cargando ? (
           <p className="mt-6" role="status">
             Cargando usuarios…
@@ -111,7 +84,7 @@ const UsuariosPage = () => {
               usuarios={usuarios}
               puedeConsultar={permisos.consultar}
               puedeValidar={permisos.validar}
-              onConsultar={(id) => void consultar(id)}
+              onConsultar={(id) => navigate(`/usuarios/${id}`)}
               onDecidir={(id, decision) => void decidir(id, decision)}
             />
             <Pagination pagina={pagina} ultimaPagina={ultimaPagina} onCambiarPagina={setPagina} />

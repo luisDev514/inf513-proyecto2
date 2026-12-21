@@ -54,12 +54,26 @@ class GestionTurnosController extends Controller
         return ['data' => $this->representar($registro)];
     }
 
+    public function aulasDisponibles(Request $request)
+    {
+        $usuario = $request->user();
+        abort_unless(
+            Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Listar'])
+                || Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Consultar'])
+                || Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Registrar'])
+                || Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Editar']),
+            403,
+        );
+
+        return response()->json(['data' => Aula::query()->orderBy('nombre')->get(['id_aula', 'nombre'])]);
+    }
+
     public function registrar(GuardarTurnoRequest $request)
     {
         $datos = $request->validated();
 
         $registro = DB::transaction(function () use ($datos): Turno {
-            [$horario, $aula] = $this->obtenerORegistrarComponentes($datos);
+            [$horario, $aula] = $this->obtenerHorarioYAula($datos);
             $this->validarCombinacionDisponible($horario->id_horario, $aula->id_aula);
 
             return Turno::query()->create([
@@ -78,7 +92,7 @@ class GestionTurnosController extends Controller
         $registro = DB::transaction(function () use ($datos, $turno): Turno {
             $registro = Turno::query()->lockForUpdate()->findOrFail($turno);
             $this->asegurarNoAsignado($registro);
-            [$horario, $aula] = $this->obtenerORegistrarComponentes($datos);
+            [$horario, $aula] = $this->obtenerHorarioYAula($datos);
             $this->validarCombinacionDisponible(
                 $horario->id_horario,
                 $aula->id_aula,
@@ -118,16 +132,16 @@ class GestionTurnosController extends Controller
     }
 
     /**
-     * @param  array{hora_inicio: string, hora_fin: string, aula: string}  $datos
+     * @param  array{hora_inicio: string, hora_fin: string, id_aula: int}  $datos
      * @return array{Horario, Aula}
      */
-    private function obtenerORegistrarComponentes(array $datos): array
+    private function obtenerHorarioYAula(array $datos): array
     {
         $horario = Horario::query()->firstOrCreate([
             'hora_inicio' => $datos['hora_inicio'].':00',
             'hora_fin' => $datos['hora_fin'].':00',
         ]);
-        $aula = Aula::query()->firstOrCreate(['nombre' => trim($datos['aula'])]);
+        $aula = Aula::query()->findOrFail($datos['id_aula']);
 
         return [$horario, $aula];
     }
@@ -141,7 +155,7 @@ class GestionTurnosController extends Controller
 
         if ($consulta->exists()) {
             throw ValidationException::withMessages([
-                'aula' => ['Ya existe un turno con el mismo horario y aula.'],
+                'id_aula' => ['Ya existe un turno con el mismo horario y aula.'],
             ]);
         }
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class CatalogosAdministrativosController extends Controller
 {
@@ -48,7 +49,7 @@ class CatalogosAdministrativosController extends Controller
     {
         $config = $this->catalogo($catalogo);
         Gate::authorize('privilege', [$config['privilege'], 'Registrar']);
-        $data = $request->validate($config['fields']);
+        $data = $request->validate($this->reglas($config));
         $id = DB::table($config['table'])->insertGetId($data, $config['key']);
 
         return response()->json(['data' => DB::table($config['table'])->where($config['key'], $id)->first()], 201);
@@ -70,7 +71,7 @@ class CatalogosAdministrativosController extends Controller
         $hasReferences = collect($config['references'])->contains(fn (array $reference): bool => DB::table($reference[0])->where($reference[1], $id)->exists());
         abort_if($hasReferences, 409,
             'El registro participa en operaciones existentes y no puede editarse.');
-        $data = $request->validate($config['fields']);
+        $data = $request->validate($this->reglas($config));
         DB::table($config['table'])->where($config['key'], $id)->update($data);
 
         return response()->json(['data' => DB::table($config['table'])->where($config['key'], $id)->first()]);
@@ -81,5 +82,16 @@ class CatalogosAdministrativosController extends Controller
         abort_unless(isset(self::CATALOGS[$slug]), 404);
 
         return self::CATALOGS[$slug];
+    }
+
+    private function reglas(array $config): array
+    {
+        $reglas = $config['fields'];
+        if ($config['privilege'] === 'Requisitos') {
+            $reglas['tipo_aplicacion'][] = Rule::in(['General', 'Cátedra', 'Sala de Cómputo']);
+            $reglas['tipo_acreditacion'][] = Rule::in(['Interna', 'Documental', 'Externa']);
+        }
+
+        return $reglas;
     }
 }

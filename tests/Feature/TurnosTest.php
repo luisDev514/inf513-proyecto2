@@ -33,11 +33,16 @@ class TurnosTest extends TestCase
     {
         $usuario = $this->crearUsuarioConPermisos(['Listar', 'Consultar', 'Registrar']);
         $url = '/api/turnos';
+        $idAula = $this->crearAula('Laboratorio 1');
+
+        $this->actingAs($usuario, 'web')->getJson("{$url}/aulas")
+            ->assertOk()->assertJsonPath('data.0.id_aula', $idAula)
+            ->assertJsonPath('data.0.nombre', 'Laboratorio 1');
 
         $id = $this->registrar($usuario, $url, [
             'hora_inicio' => '07:00',
             'hora_fin' => '11:00',
-            'aula' => 'Laboratorio 1',
+            'id_aula' => $idAula,
         ])->assertCreated()
             ->assertJsonPath('data.hora_inicio', '07:00')
             ->assertJsonPath('data.hora_fin', '11:00')
@@ -65,16 +70,17 @@ class TurnosTest extends TestCase
             ->assertJsonPath('data.aula', 'Laboratorio 1');
     }
 
-    public function test_reutiliza_aula_y_horario_y_evita_combinaciones_duplicadas(): void
+    public function test_usa_aulas_existentes_y_evita_combinaciones_duplicadas(): void
     {
         $usuario = $this->crearUsuarioConPermisos(['Registrar']);
         $url = '/api/turnos';
-        $datos = ['hora_inicio' => '07:00', 'hora_fin' => '11:00', 'aula' => 'Lab 2'];
+        $idAula = $this->crearAula('Lab 2');
+        $datos = ['hora_inicio' => '07:00', 'hora_fin' => '11:00', 'id_aula' => $idAula];
 
         $this->registrar($usuario, $url, $datos)->assertCreated();
         $this->registrar($usuario, $url, $datos)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('aula');
+            ->assertJsonValidationErrors('id_aula');
 
         $this->assertDatabaseCount('Turno', 1);
         $this->assertDatabaseCount('Horario', 1);
@@ -85,35 +91,38 @@ class TurnosTest extends TestCase
     {
         $usuario = $this->crearUsuarioConPermisos(['Registrar']);
         $url = '/api/turnos';
+        $idAula = $this->crearAula('Laboratorio');
 
         $this->registrar($usuario, $url, [
-            'hora_inicio' => '07:00', 'hora_fin' => '10:00', 'aula' => 'Laboratorio',
+            'hora_inicio' => '07:00', 'hora_fin' => '10:00', 'id_aula' => $idAula,
         ])->assertUnprocessable()->assertJsonValidationErrors('hora_fin');
         $this->registrar($usuario, $url, [
-            'hora_inicio' => '06:00', 'hora_fin' => '10:00', 'aula' => 'Laboratorio',
+            'hora_inicio' => '06:00', 'hora_fin' => '10:00', 'id_aula' => $idAula,
         ])->assertUnprocessable()->assertJsonValidationErrors('hora_inicio');
         $this->registrar($usuario, $url, [
-            'hora_inicio' => '20:00', 'hora_fin' => '24:00', 'aula' => 'Laboratorio',
+            'hora_inicio' => '20:00', 'hora_fin' => '24:00', 'id_aula' => $idAula,
         ])->assertUnprocessable()->assertJsonValidationErrors('hora_fin');
         $this->registrar($usuario, $url, [
-            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'aula' => str_repeat('A', 101),
-        ])->assertUnprocessable()->assertJsonValidationErrors('aula');
+            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'id_aula' => 999,
+        ])->assertUnprocessable()->assertJsonValidationErrors('id_aula');
 
         $this->assertDatabaseCount('Turno', 0);
         $this->assertDatabaseCount('Horario', 0);
-        $this->assertDatabaseCount('Aula', 0);
+        $this->assertDatabaseCount('Aula', 1);
     }
 
     public function test_edita_turno_no_asignado_sin_mutar_las_referencias_compartidas(): void
     {
         $usuario = $this->crearUsuarioConPermisos(['Registrar', 'Editar', 'Consultar']);
         $url = '/api/turnos';
+        $idAula1 = $this->crearAula('Lab 3');
+        $idAula2 = $this->crearAula('Lab 4');
         $id = $this->registrar($usuario, $url, [
-            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'aula' => 'Lab 3',
+            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'id_aula' => $idAula1,
         ])->assertCreated()->json('data.id_turno');
 
         $this->putJson("{$url}/{$id}", [
-            'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'aula' => 'Lab 4',
+            'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'id_aula' => $idAula2,
         ])->assertOk()
             ->assertJsonPath('data.hora_inicio', '08:00')
             ->assertJsonPath('data.aula', 'Lab 4');
@@ -127,11 +136,13 @@ class TurnosTest extends TestCase
     {
         $usuario = $this->crearUsuarioConPermisos(['Registrar', 'Editar']);
         $url = '/api/turnos';
+        $idAula5 = $this->crearAula('Lab 5');
+        $idAula6 = $this->crearAula('Lab 6');
         $idOferta = $this->registrar($usuario, $url, [
-            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'aula' => 'Lab 5',
+            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'id_aula' => $idAula5,
         ])->assertCreated()->json('data.id_turno');
         $idDesignado = $this->registrar($usuario, $url, [
-            'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'aula' => 'Lab 5',
+            'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'id_aula' => $idAula5,
         ])->assertCreated()->json('data.id_turno');
         $vinculoOferta = DB::table('Oferta_Turno')->insertGetId([
             'id_oferta' => 10,
@@ -147,7 +158,7 @@ class TurnosTest extends TestCase
 
         foreach ([$idOferta, $idDesignado] as $id) {
             $this->putJson("{$url}/{$id}", [
-                'hora_inicio' => '09:00', 'hora_fin' => '13:00', 'aula' => 'Lab 6',
+                'hora_inicio' => '09:00', 'hora_fin' => '13:00', 'id_aula' => $idAula6,
             ])->assertStatus(409);
         }
         $this->assertDatabaseHas('Turno', ['id_turno' => $idOferta, 'id_aula' => DB::table('Turno')->where('id_turno', $idOferta)->value('id_aula')]);
@@ -158,10 +169,12 @@ class TurnosTest extends TestCase
     {
         $usuario = $this->crearUsuarioConPermisos([]);
         $url = '/api/turnos';
+        $idAula = $this->crearAula('Lab 7');
 
         $this->actingAs($usuario, 'web')->getJson($url)->assertForbidden();
+        $this->getJson("{$url}/aulas")->assertForbidden();
         $this->registrar($usuario, $url, [
-            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'aula' => 'Lab 7',
+            'hora_inicio' => '07:00', 'hora_fin' => '11:00', 'id_aula' => $idAula,
         ])->assertForbidden();
 
         $this->otorgar($usuario, 'Listar', 'Allow');
@@ -174,6 +187,11 @@ class TurnosTest extends TestCase
     private function registrar(User $usuario, string $url, array $datos)
     {
         return $this->actingAs($usuario, 'web')->postJson($url, $datos);
+    }
+
+    private function crearAula(string $nombre): int
+    {
+        return (int) DB::table('Aula')->insertGetId(['nombre' => $nombre], 'id_aula');
     }
 
     private function crearUsuarioConPermisos(array $acciones): User

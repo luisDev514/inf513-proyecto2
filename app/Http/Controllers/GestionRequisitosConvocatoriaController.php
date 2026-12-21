@@ -26,6 +26,8 @@ class GestionRequisitosConvocatoriaController extends Controller
                 'registrar' => $configurable && Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Registrar']),
                 'editar' => $configurable && Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Editar']),
                 'configurable' => $configurable,
+                'numero_convocatoria' => $registro->numero,
+                'gestion_convocatoria' => $registro->gestion,
             ],
         ];
     }
@@ -38,6 +40,25 @@ class GestionRequisitosConvocatoriaController extends Controller
         $requisitos = ConvocatoriaRequisito::query()
             ->where('id_convocatoria', $convocatoria)
             ->orderBy('id_convocatoria_requisito')
+            ->get();
+
+        return response()->json(['data' => $requisitos]);
+    }
+
+    public function opciones(int $convocatoria)
+    {
+        Gate::authorize('privilege', ['Convocatorias', 'Registrar']);
+        $registro = Convocatoria::query()->findOrFail($convocatoria);
+        $this->asegurarConfigurable($registro);
+
+        $requisitos = Requisito::query()
+            ->whereNotExists(function ($query) use ($convocatoria): void {
+                $query->selectRaw('1')
+                    ->from('Convocatoria_Requisito')
+                    ->whereColumn('Convocatoria_Requisito.id_requisito', 'Requisito.id_requisito')
+                    ->where('Convocatoria_Requisito.id_convocatoria', $convocatoria);
+            })
+            ->orderBy('nombre')
             ->get();
 
         return response()->json(['data' => $requisitos]);
@@ -63,7 +84,9 @@ class GestionRequisitosConvocatoriaController extends Controller
                 ->findOrFail($convocatoria);
             $this->asegurarConfigurable($convocatoriaRegistro);
 
-            $definicion = Requisito::query()->firstOrCreate($datos);
+            $definicion = isset($datos['id_requisito'])
+                ? Requisito::query()->findOrFail($datos['id_requisito'])
+                : Requisito::query()->firstOrCreate($datos);
             $yaIncluido = ConvocatoriaRequisito::query()
                 ->where('id_convocatoria', $convocatoria)
                 ->where('id_requisito', $definicion->id_requisito)

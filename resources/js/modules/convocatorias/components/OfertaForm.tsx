@@ -45,11 +45,11 @@ const OfertaForm = ({
     reset,
     setValue,
     setError,
+    clearErrors,
     formState: { errors },
   } = useForm<ValoresOferta>({
     resolver: zodResolver(esquemaOferta),
     defaultValues: valoresIniciales,
-    shouldUnregister: true,
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'areas' });
   const tipoActual = useWatch({ control, name: 'tipo' });
@@ -65,15 +65,23 @@ const OfertaForm = ({
       : catalogos.tipos_laboratorio.length > 0 && catalogos.areas_conocimiento.length > 0);
 
   const guardar = async (valores: ValoresOferta): Promise<void> => {
+    clearErrors('root.formulario');
     try {
       await onSubmit?.(valores);
     } catch (error: unknown) {
       if (error instanceof ApiError && error.validationErrors) {
+        setError('root.formulario', { message: error.message });
         Object.entries(error.validationErrors).forEach(([campo, mensajes]) => {
           setError(campo as FieldPath<ValoresOferta>, { message: mensajes[0] });
         });
       }
     }
+  };
+
+  const envioInvalido = (): void => {
+    setError('root.formulario', {
+      message: 'Revise los campos marcados antes de guardar la oferta.',
+    });
   };
 
   useEffect(() => {
@@ -114,7 +122,10 @@ const OfertaForm = ({
   }
 
   return (
-    <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit(guardar)}>
+    <form
+      className="mt-6 grid gap-4 sm:grid-cols-2"
+      onSubmit={handleSubmit(guardar, envioInvalido)}
+    >
       <h2 className="sm:col-span-2 text-lg font-semibold">
         {modo === 'edit' ? `Editar oferta ${oferta?.id_oferta ?? ''}` : 'Nueva oferta'}
       </h2>
@@ -276,6 +287,16 @@ const OfertaForm = ({
           </button>
         )}
       </div>
+      {errors.root?.formulario && (
+        <p className="field-error sm:col-span-2" role="alert">
+          {errors.root.formulario.message}
+        </p>
+      )}
+      {!catalogosDisponibles && !cargandoCatalogos && (
+        <p className="field-error sm:col-span-2" role="status">
+          No es posible guardar: faltan materias o catálogos requeridos para esta modalidad.
+        </p>
+      )}
     </form>
   );
 };

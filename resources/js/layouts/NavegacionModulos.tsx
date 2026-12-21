@@ -138,8 +138,8 @@ const NavegacionModulos = () => {
               },
               {
                 etiqueta: 'Requisitos',
-                ruta: '/gestion-requisitos',
-                visible: puede('Convocatorias', 'Listar'),
+                ruta: '/catalogos/requisitos',
+                visible: puede('Requisitos', 'Listar'),
               },
             ],
           },
@@ -154,6 +154,11 @@ const NavegacionModulos = () => {
               {
                 etiqueta: 'Ofertas de auxiliatura',
                 ruta: '/gestion-ofertas',
+                visible: puede('Convocatorias', 'Listar'),
+              },
+              {
+                etiqueta: 'Requisitos por convocatoria',
+                ruta: '/gestion-requisitos',
                 visible: puede('Convocatorias', 'Listar'),
               },
             ],
@@ -305,7 +310,7 @@ const NavegacionModulos = () => {
   return (
     <div className="min-h-screen bg-surface-page text-content-primary">
       <header className="border-b border-line-default bg-surface-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-center justify-between gap-4 px-4 py-4">
           <p className="font-semibold">Sistema de Gestión de Auxiliares</p>
           <div className="flex flex-wrap items-center justify-end gap-4">
             <div className="flex items-center gap-2" aria-label="Modo de iluminación">
@@ -402,7 +407,7 @@ const NavegacionModulos = () => {
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row">
+      <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-6 px-4 py-6 md:flex-row">
         <aside className="w-full shrink-0 md:w-60">
           {cargandoUsuario ? (
             <p className="text-sm text-secondary" role="status">

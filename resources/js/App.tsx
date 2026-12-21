@@ -6,6 +6,7 @@ import {
   CrearConvocatoriaPage,
   CrearRequisitoPage,
   OfertasConvocatoriaPage,
+  OfertaConvocatoriaFormPage,
   RequisitoConvocatoriaPage,
   RequisitosConvocatoriaPage,
 } from './modules/convocatorias';
@@ -13,7 +14,13 @@ import { DashboardPage } from './modules/dashboard';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { WelcomePage } from './pages/WelcomePage';
-import { CrearUsuarioPage, DocenteFormPage, DocentesPage, UsuariosPage } from './modules/usuarios';
+import {
+  CrearUsuarioPage,
+  DocenteFormPage,
+  DocentesPage,
+  UsuarioDetallePage,
+  UsuariosPage,
+} from './modules/usuarios';
 import { TurnoPage, TurnosPage } from './modules/turnos';
 import {
   CargarDocumentoPage,
@@ -74,6 +81,7 @@ const App = () => {
           <Route element={<UsuariosPage />} path="/usuarios" />
           <Route element={<RolesPrivilegiosPage />} path="/roles-privilegios" />
           <Route element={<CrearUsuarioPage />} path="/usuarios/crear" />
+          <Route element={<UsuarioDetallePage />} path="/usuarios/:id" />
           <Route element={<DocentesPage />} path="/usuarios/docentes" />
           <Route element={<DocenteFormPage modo="create" />} path="/usuarios/docentes/crear" />
           <Route element={<DocenteFormPage modo="edit" />} path="/usuarios/docentes/:id/editar" />
@@ -156,6 +164,18 @@ const App = () => {
           <Route
             element={<OfertasConvocatoriaPage />}
             path="/convocatorias/:idConvocatoria/ofertas"
+          />
+          <Route
+            element={<OfertaConvocatoriaFormPage modo="create" />}
+            path="/convocatorias/:idConvocatoria/ofertas/crear"
+          />
+          <Route
+            element={<OfertaConvocatoriaFormPage modo="view" />}
+            path="/convocatorias/:idConvocatoria/ofertas/:idOferta"
+          />
+          <Route
+            element={<OfertaConvocatoriaFormPage modo="edit" />}
+            path="/convocatorias/:idConvocatoria/ofertas/:idOferta/editar"
           />
           <Route element={<CarrerasPage />} path="/carreras" />
           <Route element={<MateriasCarreraPage />} path="/carreras/:id/materias" />

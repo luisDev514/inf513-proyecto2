@@ -7,7 +7,18 @@ import { Pagination } from '../../components/Pagination';
 import { apiClient } from '../../services/api';
 import { ApiEndpoints, endpointConParametros } from '../../services/apiEndpoints';
 
-const catalogos = {
+interface CampoCatalogo {
+  nombre: string;
+  etiqueta: string;
+  opciones?: Array<{ valor: string; etiqueta: string }>;
+}
+
+interface ConfiguracionCatalogo {
+  titulo: string;
+  campos: CampoCatalogo[];
+}
+
+const catalogos: Record<string, ConfiguracionCatalogo> = {
   materias: {
     titulo: 'Materias',
     campos: [
@@ -32,8 +43,27 @@ const catalogos = {
     campos: [
       { nombre: 'nombre', etiqueta: 'Nombre' },
       { nombre: 'descripcion', etiqueta: 'Descripción' },
-      { nombre: 'tipo_aplicacion', etiqueta: 'Tipo de aplicación' },
-      { nombre: 'tipo_acreditacion', etiqueta: 'Tipo de acreditación' },
+      {
+        nombre: 'tipo_aplicacion',
+        etiqueta: 'Tipo de aplicación',
+        opciones: [
+          { valor: 'General', etiqueta: 'General — aplica a todas las ofertas' },
+          { valor: 'Cátedra', etiqueta: 'Cátedra — aplica a ofertas de Cátedra' },
+          {
+            valor: 'Sala de Cómputo',
+            etiqueta: 'Sala de Cómputo — aplica a ofertas de Sala de Cómputo',
+          },
+        ],
+      },
+      {
+        nombre: 'tipo_acreditacion',
+        etiqueta: 'Tipo de acreditación',
+        opciones: [
+          { valor: 'Interna', etiqueta: 'Interna' },
+          { valor: 'Documental', etiqueta: 'Documental' },
+          { valor: 'Externa', etiqueta: 'Externa' },
+        ],
+      },
     ],
   },
 } as const;
@@ -209,11 +239,26 @@ const CatalogosPage = ({ modo = 'list' }: { modo?: 'list' | 'create' | 'edit' | 
             {config.campos.map((field) => (
               <label className="field-label block" key={field.nombre}>
                 {field.etiqueta}
-                <input
-                  className="field-input"
-                  disabled={modo === 'view'}
-                  {...register(field.nombre)}
-                />
+                {field.opciones ? (
+                  <select
+                    className="field-input"
+                    disabled={modo === 'view'}
+                    {...register(field.nombre)}
+                  >
+                    <option value="">Seleccione una opción</option>
+                    {field.opciones.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor}>
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    className="field-input"
+                    disabled={modo === 'view'}
+                    {...register(field.nombre)}
+                  />
+                )}
               </label>
             ))}
             <div className="flex gap-3">

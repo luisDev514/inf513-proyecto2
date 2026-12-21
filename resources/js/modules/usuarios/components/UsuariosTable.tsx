@@ -35,30 +35,36 @@ const UsuariosTable = ({
             <td className="p-3">{usuario.nombre_usuario}</td>
             <td className="p-3">{usuario.rol}</td>
             <td className="p-3">{usuario.estado}</td>
-            <td className="space-x-2 p-3">
-              {puedeConsultar && (
-                <button className="text-link" onClick={() => onConsultar(usuario.id)} type="button">
-                  Detalle
-                </button>
-              )}
-              {puedeValidar && usuario.rol === 'Postulante' && usuario.estado === 'Pendiente' && (
-                <>
+            <td className="p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {puedeConsultar && (
                   <button
-                    className="primary-button"
-                    onClick={() => onDecidir(usuario.id, 'Habilitado')}
+                    className="text-link"
+                    onClick={() => onConsultar(usuario.id)}
                     type="button"
                   >
-                    Habilitar
+                    Detalle
                   </button>
-                  <button
-                    className="secondary-button"
-                    onClick={() => onDecidir(usuario.id, 'Descartado')}
-                    type="button"
-                  >
-                    Descartar
-                  </button>
-                </>
-              )}
+                )}
+                {puedeValidar && usuario.rol === 'Postulante' && usuario.estado === 'Pendiente' && (
+                  <>
+                    <button
+                      className="primary-button"
+                      onClick={() => onDecidir(usuario.id, 'Habilitado')}
+                      type="button"
+                    >
+                      Habilitar
+                    </button>
+                    <button
+                      className="secondary-button"
+                      onClick={() => onDecidir(usuario.id, 'Descartado')}
+                      type="button"
+                    >
+                      Descartar
+                    </button>
+                  </>
+                )}
+              </div>
             </td>
           </tr>
         ))}

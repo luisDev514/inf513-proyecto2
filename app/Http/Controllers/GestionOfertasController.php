@@ -30,6 +30,8 @@ class GestionOfertasController extends Controller
                 'editar' => ! $publicada && Gate::forUser($usuario)->allows('privilege', ['Convocatorias', 'Editar']),
                 'configurable' => ! $publicada,
                 'estado_convocatoria' => $registro->estado,
+                'numero_convocatoria' => $registro->numero,
+                'gestion_convocatoria' => $registro->gestion,
             ],
         ];
     }

@@ -3,16 +3,17 @@ import { useEffect } from 'react';
 import { useForm, type FieldPath } from 'react-hook-form';
 import { ApiError } from '../../../services/api';
 import { esquemaTurno, type ValoresTurno } from '../esquemas';
-import type { Turno } from '../types';
+import type { AulaTurno, Turno } from '../types';
 
 interface TurnoFormProps {
   modo: 'create' | 'view' | 'edit';
   turno?: Turno | null;
+  aulas: AulaTurno[];
   puedeEditar?: boolean;
   onSubmit?: (valores: ValoresTurno) => Promise<void>;
 }
 
-const TurnoForm = ({ modo, turno, puedeEditar = false, onSubmit }: TurnoFormProps) => {
+const TurnoForm = ({ modo, turno, aulas, puedeEditar = false, onSubmit }: TurnoFormProps) => {
   const soloLectura = modo === 'view' || (modo === 'edit' && !puedeEditar);
   const {
     register,
@@ -25,7 +26,7 @@ const TurnoForm = ({ modo, turno, puedeEditar = false, onSubmit }: TurnoFormProp
     defaultValues: {
       hora_inicio: turno?.hora_inicio ?? '',
       hora_fin: turno?.hora_fin ?? '',
-      aula: turno?.aula ?? '',
+      id_aula: turno ? String(turno.id_aula) : '',
     },
   });
 
@@ -33,7 +34,7 @@ const TurnoForm = ({ modo, turno, puedeEditar = false, onSubmit }: TurnoFormProp
     reset({
       hora_inicio: turno?.hora_inicio ?? '',
       hora_fin: turno?.hora_fin ?? '',
-      aula: turno?.aula ?? '',
+      id_aula: turno ? String(turno.id_aula) : '',
     });
   }, [reset, turno]);
 
@@ -80,14 +81,18 @@ const TurnoForm = ({ modo, turno, puedeEditar = false, onSubmit }: TurnoFormProp
 
       <label className="field-label sm:col-span-2">
         Aula
-        <input
-          autoComplete="off"
-          className="field-input"
-          disabled={soloLectura}
-          maxLength={100}
-          {...register('aula')}
-        />
-        {errors.aula && <span className="field-error">{errors.aula.message}</span>}
+        <select className="field-input" disabled={soloLectura} {...register('id_aula')}>
+          <option value="">Seleccione un aula</option>
+          {aulas.map((aula) => (
+            <option key={aula.id_aula} value={aula.id_aula}>
+              {aula.nombre}
+            </option>
+          ))}
+        </select>
+        {errors.id_aula && <span className="field-error">{errors.id_aula.message}</span>}
+        {aulas.length === 0 && (
+          <span className="text-sm text-secondary">No hay aulas registradas en el catálogo.</span>
+        )}
       </label>
 
       <p className="text-sm text-slate-600 dark:text-slate-300 sm:col-span-2">

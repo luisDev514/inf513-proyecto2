@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const esquemaRequisitoConvocatoria = z.object({
+  id_requisito: z.number().int().positive('Seleccione un requisito del catálogo.'),
   nombre: z.string().max(160, 'El nombre no puede superar 160 caracteres.'),
   descripcion: z.string(),
   tipo_aplicacion: z.enum(['General', 'Cátedra', 'Sala de Cómputo'], {

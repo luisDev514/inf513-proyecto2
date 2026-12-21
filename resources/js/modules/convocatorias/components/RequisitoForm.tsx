@@ -6,13 +6,14 @@ import {
   esquemaRequisitoConvocatoria,
   type ValoresRequisitoConvocatoria,
 } from '../esquemasRequisitos';
-import type { RequisitoConvocatoria } from '../types';
+import type { RequisitoCatalogo, RequisitoConvocatoria } from '../types';
 
 type ModoFormulario = 'create' | 'view' | 'edit';
 
 interface RequisitoFormProps {
   modo: ModoFormulario;
   requisito?: RequisitoConvocatoria | null;
+  catalogo?: RequisitoCatalogo[];
   puedeEditar?: boolean;
   onSubmit?: (valores: ValoresRequisitoConvocatoria) => Promise<void>;
 }
@@ -20,6 +21,7 @@ interface RequisitoFormProps {
 const valoresDeRequisito = (
   requisito?: RequisitoConvocatoria | null,
 ): ValoresRequisitoConvocatoria => ({
+  id_requisito: requisito?.id_requisito ?? 0,
   nombre: requisito?.nombre ?? '',
   descripcion: requisito?.descripcion ?? '',
   tipo_aplicacion:
@@ -27,13 +29,20 @@ const valoresDeRequisito = (
   tipo_acreditacion: requisito?.tipo_acreditacion ?? '',
 });
 
-const RequisitoForm = ({ modo, requisito, puedeEditar = false, onSubmit }: RequisitoFormProps) => {
+const RequisitoForm = ({
+  modo,
+  requisito,
+  catalogo = [],
+  puedeEditar = false,
+  onSubmit,
+}: RequisitoFormProps) => {
   const soloLectura = modo === 'view' || (modo === 'edit' && !puedeEditar);
   const {
     register,
     handleSubmit,
     reset,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ValoresRequisitoConvocatoria>({
     resolver: zodResolver(esquemaRequisitoConvocatoria),
@@ -63,9 +72,48 @@ const RequisitoForm = ({ modo, requisito, puedeEditar = false, onSubmit }: Requi
     >
       <h2 className="text-lg font-semibold">
         {modo === 'create'
-          ? 'Registrar requisito'
+          ? 'Asociar requisito existente'
           : `${modo === 'view' ? 'Requisito' : 'Editar requisito'}${requisito?.nombre ? `: ${requisito.nombre}` : ''}`}
       </h2>
+
+      {modo === 'create' && (
+        <label className="field-label">
+          Requisito del catálogo
+          <select
+            className="field-input"
+            {...register('id_requisito', {
+              valueAsNumber: true,
+              onChange: (evento) => {
+                const seleccionado = catalogo.find(
+                  (opcion) => opcion.id_requisito === Number(evento.target.value),
+                );
+                if (!seleccionado) return;
+                setValue('nombre', seleccionado.nombre ?? '');
+                setValue('descripcion', seleccionado.descripcion ?? '');
+                if (seleccionado.tipo_aplicacion) {
+                  setValue('tipo_aplicacion', seleccionado.tipo_aplicacion);
+                }
+                setValue('tipo_acreditacion', seleccionado.tipo_acreditacion ?? '');
+              },
+            })}
+          >
+            <option value="0">Seleccione un requisito existente</option>
+            {catalogo.map((opcion) => (
+              <option key={opcion.id_requisito} value={opcion.id_requisito}>
+                {opcion.nombre}
+              </option>
+            ))}
+          </select>
+          {errors.id_requisito && (
+            <span className="field-error">{errors.id_requisito.message}</span>
+          )}
+          {catalogo.length === 0 && (
+            <span className="text-sm text-secondary">
+              No hay requisitos disponibles en el catálogo para esta convocatoria.
+            </span>
+          )}
+        </label>
+      )}
 
       <label className="field-label">
         Nombre
@@ -117,12 +165,12 @@ const RequisitoForm = ({ modo, requisito, puedeEditar = false, onSubmit }: Requi
       </label>
 
       {(modo === 'create' || (modo === 'edit' && puedeEditar)) && (
-        <button className="primary-button justify-self-start" disabled={isSubmitting} type="submit">
-          {isSubmitting
-            ? 'Guardando…'
-            : modo === 'edit'
-              ? 'Guardar cambios'
-              : 'Registrar requisito'}
+        <button
+          className="primary-button justify-self-start"
+          disabled={isSubmitting || (modo === 'create' && catalogo.length === 0)}
+          type="submit"
+        >
+          {isSubmitting ? 'Guardando…' : modo === 'edit' ? 'Guardar cambios' : 'Asociar requisito'}
         </button>
       )}
     </form>

@@ -72,6 +72,30 @@ class RequisitosConvocatoriaCu2Test extends TestCase
         ]);
     }
 
+    public function test_el_catalogo_de_requisitos_solo_acepta_tipos_de_aplicacion_definidos(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos([]);
+        $this->otorgar($usuario, 'Registrar', 'Allow', 'Requisitos');
+
+        $this->actingAs($usuario, 'web')->postJson('/api/catalogos/requisitos', [
+            'nombre' => 'Requisito general',
+            'tipo_aplicacion' => 'General',
+            'tipo_acreditacion' => 'Documental',
+        ])->assertCreated()
+            ->assertJsonPath('data.tipo_aplicacion', 'General')
+            ->assertJsonPath('data.tipo_acreditacion', 'Documental');
+
+        $this->postJson('/api/catalogos/requisitos', [
+            'nombre' => 'Requisito con tipo inválido',
+            'tipo_aplicacion' => 'Obligatorio',
+        ])->assertUnprocessable()->assertJsonValidationErrors('tipo_aplicacion');
+
+        $this->postJson('/api/catalogos/requisitos', [
+            'nombre' => 'Requisito con acreditación inválida',
+            'tipo_acreditacion' => 'Certificado',
+        ])->assertUnprocessable()->assertJsonValidationErrors('tipo_acreditacion');
+    }
+
     public function test_reutiliza_definiciones_iguales_y_evita_asignarlas_dos_veces_a_una_convocatoria(): void
     {
         $usuario = $this->crearUsuarioConPermisos(['Registrar']);
@@ -93,6 +117,39 @@ class RequisitosConvocatoriaCu2Test extends TestCase
 
         $this->assertDatabaseCount('Requisito', 1);
         $this->assertDatabaseCount('Convocatoria_Requisito', 2);
+    }
+
+    public function test_lista_y_asocia_un_requisito_existente_del_catalogo(): void
+    {
+        $usuario = $this->crearUsuarioConPermisos(['Listar', 'Registrar']);
+        $convocatoria = $this->crearConvocatoria();
+        $idRequisito = DB::table('Requisito')->insertGetId([
+            'nombre' => 'Certificado de notas',
+            'descripcion' => 'Emitido por la universidad.',
+            'tipo_aplicacion' => 'General',
+            'tipo_acreditacion' => 'Documental',
+        ], 'id_requisito');
+        $url = "/api/convocatorias/{$convocatoria}/requisitos";
+
+        $this->actingAs($usuario, 'web')
+            ->getJson("{$url}/opciones")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_requisito', $idRequisito)
+            ->assertJsonPath('data.0.nombre', 'Certificado de notas');
+
+        $this->postJson($url, [
+            'id_requisito' => $idRequisito,
+            'nombre' => 'Certificado de notas',
+            'descripcion' => 'Emitido por la universidad.',
+            'tipo_aplicacion' => 'General',
+            'tipo_acreditacion' => 'Documental',
+        ])->assertCreated()->assertJsonPath('data.id_requisito', $idRequisito);
+
+        $this->assertDatabaseCount('Requisito', 1);
+        $this->assertDatabaseHas('Convocatoria_Requisito', [
+            'id_convocatoria' => $convocatoria,
+            'id_requisito' => $idRequisito,
+        ]);
     }
 
     public function test_valida_tipo_aplicacion_y_longitudes_del_modelo(): void
@@ -227,11 +284,15 @@ class RequisitosConvocatoriaCu2Test extends TestCase
         return $usuario;
     }
 
-    private function otorgar(User $usuario, string $accion, string $efecto): void
-    {
-        $funcionalidad = DB::table('Funcionalidad')->where('nombre', 'Convocatorias')->value('id_funcionalidad');
+    private function otorgar(
+        User $usuario,
+        string $accion,
+        string $efecto,
+        string $funcionalidadNombre = 'Convocatorias',
+    ): void {
+        $funcionalidad = DB::table('Funcionalidad')->where('nombre', $funcionalidadNombre)->value('id_funcionalidad');
         $funcionalidad ??= DB::table('Funcionalidad')->insertGetId([
-            'nombre' => 'Convocatorias',
+            'nombre' => $funcionalidadNombre,
             'descripcion' => 'Gestión de convocatorias',
         ], 'id_funcionalidad');
         $idAccion = DB::table('Accion')->where('nombre', $accion)->value('id_accion');

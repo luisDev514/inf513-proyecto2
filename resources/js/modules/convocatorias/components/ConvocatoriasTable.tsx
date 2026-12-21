@@ -8,6 +8,7 @@ interface ConvocatoriasTableProps {
   ultimaPagina: number;
   puedeConsultar: boolean;
   puedeEditar: boolean;
+  puedeRegistrar: boolean;
   onCambiarPagina: (pagina: number) => void;
 }
 
@@ -17,6 +18,7 @@ const ConvocatoriasTable = ({
   ultimaPagina,
   puedeConsultar,
   puedeEditar,
+  puedeRegistrar,
   onCambiarPagina,
 }: ConvocatoriasTableProps) => (
   <section className="mt-6 overflow-x-auto">
@@ -54,6 +56,17 @@ const ConvocatoriasTable = ({
                       to={`/convocatorias/${convocatoria.id_convocatoria}/editar`}
                     >
                       Editar
+                    </Link>
+                  )}
+                {puedeRegistrar &&
+                  !['publicada', 'en evaluación', 'finalizada', 'cancelada'].includes(
+                    (convocatoria.estado ?? '').toLocaleLowerCase(),
+                  ) && (
+                    <Link
+                      className="text-link ml-3"
+                      to={`/convocatorias/${convocatoria.id_convocatoria}/ofertas/crear`}
+                    >
+                      Nueva oferta
                     </Link>
                   )}
               </td>
