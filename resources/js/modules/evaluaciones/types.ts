@@ -36,6 +36,7 @@ export interface DocenteEvaluador {
 export interface AsignacionEvaluacion {
   id_asignacion_evaluador: number;
   id_oferta: number;
+  convocatoria: string;
   oferta: string | null;
   area: string | null;
   id_area_oferta: number | null;

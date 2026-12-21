@@ -162,7 +162,7 @@ class GestionEvaluacionesController extends Controller
         $persona = (int) $request->user()->id_persona;
         abort_unless(Docente::query()->where('id_persona', $persona)->exists(), 403, 'La cuenta autenticada no corresponde a un docente.');
         $rows = AsignacionEvaluador::query()->where(fn (Builder $q) => $q->where('id_docente_titular', $persona)->orWhere('id_docente_suplente', $persona))
-            ->with(['oferta.ofertaCatedra.materia', 'areaOferta.areaConocimiento', 'evaluaciones.postulacion.postulante.persona', 'evaluaciones.postulacion.oferta'])
+            ->with(['oferta.convocatoria', 'oferta.ofertaCatedra.materia', 'areaOferta.areaConocimiento', 'evaluaciones.postulacion.postulante.persona', 'evaluaciones.postulacion.oferta'])
             ->orderBy('id_oferta')->get();
 
         return response()->json(['data' => $rows->map(fn (AsignacionEvaluador $a) => [
@@ -319,6 +319,7 @@ class GestionEvaluacionesController extends Controller
     private function assignmentData(AsignacionEvaluador $assignment): array
     {
         return ['id_asignacion_evaluador' => $assignment->id_asignacion_evaluador, 'id_oferta' => $assignment->id_oferta,
+            'convocatoria' => $assignment->oferta?->convocatoria?->numero.' / '.$assignment->oferta?->convocatoria?->gestion,
             'oferta' => $assignment->oferta?->ofertaCatedra?->materia?->nombre ?? $assignment->oferta?->ofertaSalaComputo?->tipoLaboratorio?->nombre,
             'area' => $assignment->areaOferta?->areaConocimiento?->nombre, 'id_area_oferta' => $assignment->id_area_oferta,
             'titular' => trim(($assignment->titular?->persona?->nombres ?? '').' '.($assignment->titular?->persona?->apellidos ?? '')),

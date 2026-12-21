@@ -393,7 +393,8 @@ const EvaluacionesMiasPage = () => {
         {rows.slice((page - 1) * 10, page * 10).map((group) => (
           <section className="content-section" key={group.asignacion.id_asignacion_evaluador}>
             <h2 className="section-heading">
-              {group.asignacion.oferta} · {group.asignacion.area ?? 'Cátedra'}
+              {group.asignacion.convocatoria} · {group.asignacion.oferta} ·{' '}
+              {group.asignacion.area ?? 'Cátedra'}
             </h2>
             <p className="text-sm text-secondary">
               {group.asignacion.titular} / {group.asignacion.suplente ?? 'Sin suplente'}

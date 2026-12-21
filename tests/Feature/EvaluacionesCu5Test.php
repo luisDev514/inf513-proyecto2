@@ -148,6 +148,8 @@ class EvaluacionesCu5Test extends TestCase
     public function test_asignacion_de_catedra_es_por_oferta_y_no_admite_duplicados(): void
     {
         [$titular, $offer] = $this->docenteConOferta('Catedra');
+        $call = DB::table('Oferta_auxiliatura')->where('id_oferta', $offer)->value('id_convocatoria');
+        DB::table('Convocatoria')->where('id_convocatoria', $call)->update(['numero' => 3, 'gestion' => 2027]);
         $manager = $this->crearDocente('asignador@example.test');
         $this->otorgar($manager, 'Evaluaciones', 'Asignar');
         $payload = [
@@ -157,6 +159,8 @@ class EvaluacionesCu5Test extends TestCase
             'id_docente_suplente' => null,
         ];
         $this->actingAs($manager, 'web')->postJson('/api/evaluaciones/asignaciones', $payload)->assertCreated();
+        $this->otorgar($manager, 'Evaluaciones', 'Listar');
+        $this->getJson('/api/evaluaciones/asignaciones')->assertOk()->assertJsonPath('data.0.convocatoria', '3 / 2027');
         $this->postJson('/api/evaluaciones/asignaciones', $payload)->assertStatus(409);
         $area = DB::table('Area_Oferta')->insertGetId(['id_oferta' => $offer, 'ponderacion' => 100], 'id_area_oferta');
         $payload['id_area_oferta'] = $area;
