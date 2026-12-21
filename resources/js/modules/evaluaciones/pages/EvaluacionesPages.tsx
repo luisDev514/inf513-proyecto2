@@ -152,6 +152,11 @@ const MeritoFormPage = () => {
           </Link>
         </header>
         {error && <p className="feedback-error mt-4">{error}</p>}
+        {record?.resultados_publicados && (
+          <p className="feedback-error mt-4">
+            Los resultados publicados son definitivos; no se puede cambiar el puntaje.
+          </p>
+        )}
         {record && (
           <form className="mt-5 max-w-md space-y-4" onSubmit={handleSubmit(submit)}>
             {record.id_documento_meritos && (
@@ -174,7 +179,9 @@ const MeritoFormPage = () => {
             {errors.puntaje && <p className="feedback-error">{errors.puntaje.message}</p>}
             <button
               className="primary-button"
-              disabled={isSubmitting || !record.id_documento_meritos}
+              disabled={
+                isSubmitting || !record.id_documento_meritos || record.resultados_publicados
+              }
               type="submit"
             >
               Guardar puntaje

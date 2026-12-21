@@ -47,16 +47,18 @@ class CalcularPuntajeExamen
         $evaluaciones = Evaluacion::query()->where('id_postulacion', $postulacion->id_postulacion)
             ->whereIn('id_asignacion_evaluador', $ids)->whereNotNull('calificacion')
             ->get()->keyBy('id_asignacion_evaluador');
-        if ($ids->contains(fn ($id) => ! $evaluaciones->has($id))) {
-            return ['completo' => false, 'puntaje' => null];
-        }
-
-        $ponderado = $areas->sum(function ($area) use ($asignaciones, $evaluaciones): float {
+        $ponderado = 0.0;
+        foreach ($areas as $area) {
             $asignacion = $asignaciones->get($area->id_area_oferta);
+            $evaluacion = $asignacion
+                ? $evaluaciones->get($asignacion->id_asignacion_evaluador)
+                : null;
+            if (! $evaluacion || $evaluacion->calificacion === null) {
+                return ['completo' => false, 'puntaje' => null];
+            }
 
-            return (float) $evaluaciones->get($asignacion->id_asignacion_evaluador)->calificacion
-                * (float) $area->ponderacion / 100;
-        });
+            $ponderado += (float) $evaluacion->calificacion * (float) $area->ponderacion / 100;
+        }
 
         return ['completo' => true, 'puntaje' => round($ponderado * 0.6, 2)];
     }

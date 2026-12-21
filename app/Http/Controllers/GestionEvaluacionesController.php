@@ -98,7 +98,7 @@ class GestionEvaluacionesController extends Controller
         Gate::authorize('privilege', ['Evaluaciones', 'Asignar']);
         $offers = OfertaAuxiliatura::query()->with([
             'convocatoria', 'ofertaCatedra.materia', 'ofertaSalaComputo.tipoLaboratorio', 'ofertaSalaComputo.areas.areaConocimiento',
-            'postulaciones' => fn (Builder $q) => $q->where('estado_habilitacion', 'Habilitado')->with('postulante.persona'),
+            'postulaciones' => fn ($q) => $q->where('estado_habilitacion', 'Habilitado')->with('postulante.persona'),
         ])->orderByDesc('id_oferta')->paginate(20)->through(fn (OfertaAuxiliatura $offer) => $this->offerData($offer));
 
         return response()->json($offers);
@@ -294,7 +294,8 @@ class GestionEvaluacionesController extends Controller
             'postulante' => trim(($p->postulante?->persona?->nombres ?? '').' '.($p->postulante?->persona?->apellidos ?? '')),
             'id_convocatoria' => $p->oferta->id_convocatoria, 'convocatoria' => $p->oferta->convocatoria?->numero.' / '.$p->oferta->convocatoria?->gestion,
             'oferta' => $p->oferta->ofertaCatedra?->materia?->nombre ?? $p->oferta->ofertaSalaComputo?->tipoLaboratorio?->nombre,
-            'puntaje_meritos' => $p->puntaje_meritos, 'id_documento_meritos' => $doc?->id_documento];
+            'puntaje_meritos' => $p->puntaje_meritos, 'id_documento_meritos' => $doc?->id_documento,
+            'resultados_publicados' => $p->oferta->convocatoria?->fecha_publicacion_resultados !== null];
     }
 
     private function offerData(OfertaAuxiliatura $offer): array

@@ -16,6 +16,7 @@ export interface MeritoPostulacion {
   oferta: string | null;
   puntaje_meritos: number | null;
   id_documento_meritos: number | null;
+  resultados_publicados: boolean;
 }
 
 export interface OfertaEvaluacion {
