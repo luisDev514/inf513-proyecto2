@@ -111,11 +111,7 @@ const ConvocatoriaForm = ({
           {etiqueta}
           <input
             className="field-input"
-            disabled={
-              soloLectura ||
-              campo === 'fecha_publicacion_resultados' ||
-              campo === 'fecha_finalizacion'
-            }
+            disabled={soloLectura}
             type="datetime-local"
             {...register(campo)}
           />
