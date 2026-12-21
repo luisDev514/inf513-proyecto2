@@ -12,6 +12,7 @@ use App\Models\Postulacion;
 use App\Services\CalcularPuntajeExamen;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -78,7 +79,8 @@ class GestionEvaluacionesController extends Controller
         $data = $request->validate(['puntaje_meritos' => ['required', 'numeric', 'min:0', 'max:40']]);
         $p = Postulacion::query()->with('oferta')->findOrFail($postulacion);
         abort_unless($p->estado_habilitacion === 'Habilitado', 409, 'Solo se registran méritos para postulaciones habilitadas.');
-        abort_if($p->oferta?->convocatoria?->fecha_publicacion_resultados, 409, 'Los resultados publicados son definitivos.');
+        $fechaPublicacion = $p->oferta?->convocatoria?->fecha_publicacion_resultados;
+        abort_if($fechaPublicacion && Carbon::parse($fechaPublicacion)->lte(now()), 409, 'Los resultados publicados son definitivos.');
         $documento = DocumentoPostulacion::query()->where('id_postulante', $p->id_postulante)
             ->where('id_convocatoria', $p->oferta->id_convocatoria)->with('tipoDocumento')->get()
             ->first(fn ($doc) => Str::contains($this->normalizar($doc->tipoDocumento?->nombre), 'merit'));
@@ -184,7 +186,7 @@ class GestionEvaluacionesController extends Controller
         $data = $request->validate([
             'fecha_programada' => ['required', 'date'],
         ]);
-        $fechaProgramada = \Illuminate\Support\Carbon::parse($data['fecha_programada'], config('app.timezone'));
+        $fechaProgramada = Carbon::parse($data['fecha_programada'], config('app.timezone'));
         abort_unless($fechaProgramada->isFuture(), 422, 'La fecha programada debe ser posterior a la hora actual.');
         $persona = (int) $request->user()->id_persona;
         $p = Postulacion::query()->with('oferta.convocatoria')->findOrFail($postulacion);
@@ -299,7 +301,8 @@ class GestionEvaluacionesController extends Controller
             'id_convocatoria' => $p->oferta->id_convocatoria, 'convocatoria' => $p->oferta->convocatoria?->numero.' / '.$p->oferta->convocatoria?->gestion,
             'oferta' => $p->oferta->ofertaCatedra?->materia?->nombre ?? $p->oferta->ofertaSalaComputo?->tipoLaboratorio?->nombre,
             'puntaje_meritos' => $p->puntaje_meritos, 'id_documento_meritos' => $doc?->id_documento,
-            'resultados_publicados' => $p->oferta->convocatoria?->fecha_publicacion_resultados !== null];
+            'resultados_publicados' => $p->oferta->convocatoria?->fecha_publicacion_resultados
+                && Carbon::parse($p->oferta->convocatoria->fecha_publicacion_resultados)->lte(now())];
     }
 
     private function offerData(OfertaAuxiliatura $offer): array

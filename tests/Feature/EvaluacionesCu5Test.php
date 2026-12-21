@@ -120,6 +120,7 @@ class EvaluacionesCu5Test extends TestCase
         $this->otorgar($responsable, 'Meritos', 'Listar');
         $this->otorgar($responsable, 'Meritos', 'Registrar');
         $call = DB::table('Convocatoria')->insertGetId([], 'id_convocatoria');
+        DB::table('Convocatoria')->where('id_convocatoria', $call)->update(['fecha_publicacion_resultados' => now()->addHour()]);
         $offerA = DB::table('Oferta_auxiliatura')->insertGetId(['id_convocatoria' => $call], 'id_oferta');
         $offerB = DB::table('Oferta_auxiliatura')->insertGetId(['id_convocatoria' => $call], 'id_oferta');
         $applicant = DB::table('Persona')->insertGetId([], 'id_persona');
@@ -137,6 +138,7 @@ class EvaluacionesCu5Test extends TestCase
         ]);
 
         $this->actingAs($responsable, 'web')->get("/api/evaluaciones/meritos/{$postA}/formulario")->assertOk();
+        $this->getJson("/api/evaluaciones/meritos/{$postA}")->assertOk()->assertJsonPath('data.resultados_publicados', false);
         $this->patchJson("/api/evaluaciones/meritos/{$postA}", ['puntaje_meritos' => 35.5])->assertOk();
         $this->assertDatabaseHas('Postulacion', ['id_postulacion' => $postA, 'puntaje_meritos' => 35.5]);
         $this->assertDatabaseHas('Postulacion', ['id_postulacion' => $postB, 'puntaje_meritos' => 35.5]);
