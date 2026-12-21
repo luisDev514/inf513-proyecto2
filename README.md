@@ -113,6 +113,11 @@ Después de ejecutar `php artisan db:seed`, la [Guía de demostración](document
 contiene los nombres de usuario, la contraseña local común y los escenarios preparados para CU1–CU8.
 Las cuentas y los datos son ficticios y solo deben utilizarse en una base local descartable.
 
+El seeder institucional es independiente: no lo ejecuta `db:seed`. Para preparar una base
+institucional aislada, ejecútelo explícitamente con `php artisan db:seed --class=DatosInstitucionalesSeeder`.
+No combine ambos seeders en la misma base de demostración salvo que se quieran conservar ambos
+conjuntos de datos.
+
 La recuperación de contraseña usa `MAIL_MAILER=log` por defecto. En local, revise
 `storage/logs/laravel.log` para encontrar la notificación de prueba. Para enviar correos reales,
 configure un transporte de correo en las variables `MAIL_*` del `.env`.

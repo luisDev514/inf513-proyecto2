@@ -47,6 +47,9 @@ ficticio en `storage/app/private/demo/expediente.pdf`. No elimina datos existent
 solo invoca los escenarios cuando `APP_ENV=local` o `testing`; revise `APP_ENV` y `DB_DATABASE`
 antes de ejecutarlo. No use `migrate:fresh` ni `db:wipe` en una base que quiera conservar.
 
+Esta guía corresponde exclusivamente a `DatosDemostracionSeeder`. El seeder institucional es
+independiente y no se ejecuta con `db:seed`; sus datos no forman parte de estas cuentas ni recorridos.
+
 ## Iniciar y entrar al sistema
 
 Abra dos terminales en la raíz del repo. Mantenga ambos procesos activos para recibir cambios de
@@ -84,6 +87,7 @@ la tabla son ficticias y comparten la contraseña local `DemoLocal2026!`:
 | `demo-admin`       | `admin.demo@example.test`       | Administrador de demostración; privilegios administrativos explícitos |
 | `demo-decano`      | `decano.demo@example.test`      | Seguimiento, auditoría y reportes                                     |
 | `demo-vicedecano`  | `vicedecano.demo@example.test`  | Gestión administrativa del proceso                                    |
+| `demo-asistente`   | `asistente.demo@example.test`  | Revisión de requisitos y registro de méritos |
 | `demo-evaluador`   | `evaluador.demo@example.test`   | Docente evaluador                                                     |
 | `demo-postulante`  | `postulante.demo@example.test`  | Postulante                                                            |
 | `demo-postulante2` | `postulante2.demo@example.test` | Postulante                                                            |
@@ -103,9 +107,9 @@ La matriz del administrador está en **Administración → Roles y privilegios**
   tipos documentales, requisitos y ofertas. Las convocatorias 901–903 muestran estados diferentes.
 - **CU3 — Postulaciones:** entrar como `demo-postulante`; en **Postulaciones → Ofertas disponibles**,
   consultar ofertas abiertas y revisar postulaciones y documentos propios.
-- **CU4 — Requisitos:** entrar como `demo-vicedecano`; revisar una postulación observada con plazo
+- **CU4 — Requisitos:** entrar como `demo-asistente`; revisar una postulación observada con plazo
   vigente, otra rechazada y postulaciones pendientes.
-- **CU5 — Méritos y evaluaciones:** entrar como `demo-vicedecano` para consultar méritos y
+- **CU5 — Méritos y evaluaciones:** entrar como `demo-asistente` para consultar méritos y
   asignaciones; como `demo-evaluador`, consultar sus evaluaciones. Las postulaciones de la
   convocatoria abierta empiezan pendientes de habilitación, así que el backend no las deja calificar
   hasta que el responsable complete CU4. La demo histórica 903 ya tiene sus evaluaciones registradas.

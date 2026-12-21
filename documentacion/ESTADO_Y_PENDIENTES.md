@@ -263,7 +263,7 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 
 ## Preparación integral de demostración local (30-11-2026)
 
-- `DatabaseSeeder` ejecuta `DatosDemostracionSeeder` únicamente con `APP_ENV=local` o `testing`; el seeder valida también el entorno, usa claves/correos reservados `DEMO-*` y no borra datos existentes.
+- `DatabaseSeeder` ejecuta `DatosDemostracionSeeder` únicamente en local/testing. `DatosInstitucionalesSeeder` es independiente y se ejecuta explícitamente con `php artisan db:seed --class=DatosInstitucionalesSeeder` sobre su propia base preparada.
 - Seeder ejecutado dos veces en PostgreSQL local; conteos estables: 7 cuentas demo, 1 docente, 3 postulantes, 3 convocatorias demo, 5 ofertas, 8 postulaciones, 13 documentos ficticios, 5 evaluaciones, 4 auditorias y 1 designacion.
 - Se verificó por el Gate `privilege` que las cuentas admin demo, decano, vicedecano, evaluador y postulante acceden a sus privilegios previstos; no se cambió el rol de la cuenta administrativa previa ni de usuarios ajenos.
 - Las fechas se derivan de `now()` para tener oferta abierta y plazo de subsanación vigente. La convocatoria histórica publicada incluye empate, designación y plazas vacantes; la oferta abierta de Sala de Cómputo mantiene calificación pendiente.
@@ -272,3 +272,11 @@ Estas decisiones se contrastan con `CONTEXTO_PROYECTO.md`, el modelo conceptual 
 ### Entregables académicos pendientes
 
 La documentación disponible contiene requisitos consolidados, modelos conceptual y físico, y artefactos SQL. No se encontraron en `documentacion/` una memoria/informe académico final, manuales de usuario/administración ni diagramas de interacción por caso de uso; su exigencia y formato deben contrastarse con la rúbrica académica vigente. No son necesarios para ejecutar la aplicación.
+
+## Revisión rápida de consistencia de modelos y cambios recientes (21-12-2026)
+
+- V4/V12 ya modelan los elementos usados recientemente (`Oferta_Turno`, `Turno`, `Designacion`, `Evaluacion` y fechas de convocatoria). No se modificó la estructura física y no se creó una versión física nueva.
+- En designaciones, la aplicación muestra turnos globales de catálogo y materializa la relación existente `Oferta_Turno` al guardar. Esto conserva el esquema, pero permite turnos sin filtro por oferta/tipo de laboratorio.
+- `fecha_publicacion_resultados` y `fecha_finalizacion` representan valores programados en formularios y se reemplazan por marcas efectivas al publicar/finalizar. V12 solo tiene un atributo para cada concepto, por lo que no conserva por separado ambas fechas.
+- Las notas de evaluadores permanecen en `Evaluacion`; el examen ponderado y resultado final se persisten en `Postulacion`. No se añadió historial de notas ni entidad de resultados.
+- Verificación limitada: TypeScript aprobó. Las pruebas CU6 están bloqueadas por un esquema de prueba SQLite desactualizado que omite columnas de fechas; no se declara una verificación integral.

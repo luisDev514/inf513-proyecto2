@@ -21,6 +21,7 @@ class DatosDemostracionSeeder extends Seeder
                 'Administrador de demostración' => 'Cuenta exclusiva para demostración local.',
                 'Decano de demostración' => 'Cuenta exclusiva de demostración con consulta de seguimiento.',
                 'Vicedecano de demostración' => 'Cuenta exclusiva de demostración para gestión administrativa.',
+                'Asistente Administrativa de demostración' => 'Cuenta de demostración para revisión de requisitos y registro de méritos.',
                 'Evaluador de demostración' => 'Cuenta exclusiva de docente evaluador de demostración.',
                 'Postulante de demostración' => 'Cuenta exclusiva de postulante de demostración.',
             ] as $name => $description) {
@@ -53,16 +54,23 @@ class DatosDemostracionSeeder extends Seeder
             $this->grant($roles['Decano de demostración'], 'Auditoria', ['Listar']);
             $this->grant($roles['Decano de demostración'], 'Reportes', ['Listar']);
             $this->grant($roles['Vicedecano de demostración'], 'Convocatorias', ['Listar', 'Consultar', 'Registrar', 'Editar', 'Publicar']);
+            foreach (['Carreras', 'Materias', 'Aulas', 'TiposLaboratorio', 'Requisitos', 'AreasConocimiento'] as $feature) {
+                $this->grant($roles['Vicedecano de demostración'], $feature, ['Listar', 'Registrar', 'Editar']);
+            }
+            $this->grant($roles['Vicedecano de demostración'], 'Evaluaciones', ['Listar', 'Asignar']);
             $this->grant($roles['Vicedecano de demostración'], 'Postulaciones', ['Listar', 'Validar']);
             $this->grant($roles['Vicedecano de demostración'], 'Meritos', ['Listar', 'Registrar']);
             $this->grant($roles['Vicedecano de demostración'], 'Resultados', ['Listar', 'Calcular', 'Publicar']);
             $this->grant($roles['Vicedecano de demostración'], 'Designaciones', ['Listar', 'Registrar']);
+            $this->grant($roles['Asistente Administrativa de demostración'], 'Postulaciones', ['Listar', 'Validar']);
+            $this->grant($roles['Asistente Administrativa de demostración'], 'Meritos', ['Listar', 'Registrar']);
             $this->grant($roles['Evaluador de demostración'], 'Evaluaciones', ['Listar', 'Registrar']);
             $this->grant($roles['Postulante de demostración'], 'Postulaciones', ['Listar', 'Registrar']);
 
             $admin = $this->account('admin.demo@example.test', 'demo-admin', 'Administrador', 'Demostración', 'DEMO-ADMIN', $roles['Administrador de demostración'], false);
             $dean = $this->account('decano.demo@example.test', 'demo-decano', 'Daniel', 'Decano', 'DEMO-DECANO', $roles['Decano de demostración'], false);
             $vice = $this->account('vicedecano.demo@example.test', 'demo-vicedecano', 'Violeta', 'Vicedecana', 'DEMO-VICE', $roles['Vicedecano de demostración'], false);
+            $assistant = $this->account('asistente.demo@example.test', 'demo-asistente', 'Andrea', 'Asistente Administrativa', 'DEMO-ASIST', $roles['Asistente Administrativa de demostración'], false);
             $teacher = $this->account('evaluador.demo@example.test', 'demo-evaluador', 'Eva', 'Evaluadora', 'DEMO-EVAL', $roles['Evaluador de demostración'], true);
             $applicant = $this->account('postulante.demo@example.test', 'demo-postulante', 'Pablo', 'Postulante', 'DEMO-POST', $roles['Postulante de demostración'], false);
             $applicant2 = $this->account('postulante2.demo@example.test', 'demo-postulante2', 'Paula', 'Postulante Dos', 'DEMO-POST2', $roles['Postulante de demostración'], false);
@@ -78,7 +86,7 @@ class DatosDemostracionSeeder extends Seeder
             $area = $this->row('Area_conocimiento', ['nombre' => 'Computación (demo)'], []);
             $documentType = $this->row('Tipo_Documento', ['nombre' => 'Formulario oficial de méritos'], ['descripcion' => 'Formulario ficticio para demostración.']);
             $identityType = $this->row('Tipo_Documento', ['nombre' => 'Documento de identidad (demo)'], ['descripcion' => 'Documento ficticio para demostración.']);
-            $requirement = $this->row('Requisito', ['nombre' => 'Identificación vigente (demo)'], ['descripcion' => 'Documento ficticio de demostración.', 'tipo_aplicacion' => 'Obligatorio', 'tipo_acreditacion' => 'Documento']);
+            $requirement = $this->row('Requisito', ['nombre' => 'Identificación vigente (demo)'], ['descripcion' => 'Documento ficticio de demostración.', 'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Documental']);
 
             $now = now();
             $active = $this->row('Convocatoria', ['numero' => 901, 'gestion' => (int) $now->year], [
