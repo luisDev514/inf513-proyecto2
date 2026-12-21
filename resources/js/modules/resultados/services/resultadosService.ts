@@ -59,7 +59,7 @@ export const listarDesignaciones = async (
 
 export const registrarDesignacion = async (values: {
   id_postulacion: number;
-  id_oferta_turno: number | null;
+  id_turno: number | null;
   fecha_inicio?: string;
   fecha_fin?: string;
 }): Promise<void> => {

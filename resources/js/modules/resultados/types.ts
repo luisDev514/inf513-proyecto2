@@ -24,6 +24,7 @@ export interface FilaResultado {
   postulante: string;
   puntaje_meritos: number | null;
   puntaje_examen: number | null;
+  evaluaciones: Array<{ area: string | null; calificacion: number | null }>;
   puntaje_final: number | null;
   designada: boolean;
   id_designacion: number | null;
@@ -36,6 +37,7 @@ export interface DetalleOfertaResultado {
   convocatoria: {
     numero: number | null;
     gestion: number | null;
+    fecha_inicio_evaluacion: string | null;
     fecha_publicacion_resultados: string | null;
     fecha_finalizacion: string | null;
   };
@@ -55,7 +57,7 @@ export interface DetalleOfertaResultado {
     puntaje_final: number | null;
     turno: string | null;
   }>;
-  turnos: Array<{ id_oferta_turno: number; etiqueta: string }>;
+  turnos: Array<{ id_turno: number; etiqueta: string }>;
 }
 
 export interface ListaPaginada<T> {

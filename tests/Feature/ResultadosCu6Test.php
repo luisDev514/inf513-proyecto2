@@ -80,7 +80,7 @@ class ResultadosCu6Test extends TestCase
         $this->postJson('/api/resultados/designaciones', ['id_postulacion' => $post])->assertStatus(409);
 
         $this->postJson('/api/resultados/designaciones', ['id_postulacion' => $another])->assertStatus(409);
-        $this->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertStatus(409);
+        $this->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertOk();
     }
 
     public function test_requiere_privilegio_para_calcular(): void
@@ -151,6 +151,8 @@ class ResultadosCu6Test extends TestCase
             $t->bigIncrements('id_convocatoria');
             $t->unsignedSmallInteger('numero')->nullable();
             $t->unsignedSmallInteger('gestion')->nullable();
+            $t->string('estado')->nullable();
+            $t->timestamp('fecha_inicio_evaluacion')->nullable();
             $t->timestamp('fecha_publicacion_resultados')->nullable();
             $t->timestamp('fecha_finalizacion')->nullable();
         });
@@ -277,7 +279,12 @@ class ResultadosCu6Test extends TestCase
 
     protected function catedra(int $plazas): array
     {
-        $call = DB::table('Convocatoria')->insertGetId(['numero' => 1, 'gestion' => 2026], 'id_convocatoria');
+        $call = DB::table('Convocatoria')->insertGetId([
+            'numero' => 1,
+            'gestion' => 2026,
+            'fecha_inicio_evaluacion' => now()->subMinute(),
+            'fecha_publicacion_resultados' => now()->addDay(),
+        ], 'id_convocatoria');
         $offer = DB::table('Oferta_auxiliatura')->insertGetId(['id_convocatoria' => $call, 'cantidad_plazas' => $plazas], 'id_oferta');
         $materia = DB::table('Materia')->insertGetId(['nombre' => 'Materia CU6'], 'id_materia');
         DB::table('Oferta_Catedra')->insert(['id_oferta' => $offer, 'id_materia' => $materia]);

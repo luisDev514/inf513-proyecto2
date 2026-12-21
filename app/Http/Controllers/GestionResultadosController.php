@@ -7,6 +7,7 @@ use App\Models\Designacion;
 use App\Models\OfertaAuxiliatura;
 use App\Models\OfertaTurno;
 use App\Models\Postulacion;
+use App\Models\Turno;
 use App\Services\ResultadosCu6Service;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -71,6 +72,7 @@ class GestionResultadosController extends Controller
             'id_oferta' => $record->id_oferta,
             'id_convocatoria' => $record->id_convocatoria,
             'convocatoria' => ['numero' => $record->convocatoria?->numero, 'gestion' => $record->convocatoria?->gestion,
+                'fecha_inicio_evaluacion' => $record->convocatoria?->fecha_inicio_evaluacion,
                 'fecha_publicacion_resultados' => $record->convocatoria?->fecha_publicacion_resultados,
                 'fecha_finalizacion' => $record->convocatoria?->fecha_finalizacion],
             'tipo' => $record->ofertaCatedra ? 'Cátedra' : 'Sala de Cómputo',
@@ -80,9 +82,9 @@ class GestionResultadosController extends Controller
             ...$resultados,
             'designaciones' => $designaciones,
             'turnos' => $record->ofertaSalaComputo
-                ? OfertaTurno::query()->where('id_oferta', $oferta)->with('turno.horario', 'turno.aula')->get()->map(fn (OfertaTurno $turno) => [
-                    'id_oferta_turno' => $turno->id_oferta_turno,
-                    'etiqueta' => trim(($turno->turno?->horario?->hora_inicio ?? '').'–'.($turno->turno?->horario?->hora_fin ?? '').' · '.($turno->turno?->aula?->nombre ?? 'Aula')),
+                ? Turno::query()->with('horario', 'aula')->orderBy('id_turno')->get()->map(fn (Turno $turno) => [
+                    'id_turno' => $turno->id_turno,
+                    'etiqueta' => trim(($turno->horario?->hora_inicio ?? '').'–'.($turno->horario?->hora_fin ?? '').' · '.($turno->aula?->nombre ?? 'Aula')),
                 ]) : [],
         ]]);
     }
@@ -119,7 +121,7 @@ class GestionResultadosController extends Controller
         Gate::authorize('privilege', ['Designaciones', 'Registrar']);
         $data = $request->validate([
             'id_postulacion' => ['required', 'integer', 'exists:Postulacion,id_postulacion'],
-            'id_oferta_turno' => ['nullable', 'integer', 'exists:Oferta_Turno,id_oferta_turno'],
+            'id_turno' => ['nullable', 'integer', 'exists:Turno,id_turno'],
             'fecha_inicio' => ['nullable', 'date'],
             'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
         ]);
@@ -129,18 +131,21 @@ class GestionResultadosController extends Controller
             $oferta = OfertaAuxiliatura::query()->lockForUpdate()->findOrFail($postulacion->id_oferta);
             $convocatoria = Convocatoria::query()->lockForUpdate()->findOrFail($oferta->id_convocatoria);
             abort_unless($convocatoria->fecha_publicacion_resultados, 409, 'Los resultados deben estar publicados antes de designar.');
-            abort_if($convocatoria->fecha_finalizacion, 409, 'El proceso ya fue finalizado.');
+            abort_if(mb_strtolower((string) $convocatoria->estado) === 'finalizada', 409, 'El proceso ya fue finalizado.');
             abort_unless($postulacion->estado_habilitacion === 'Habilitado'
                 && $postulacion->puntaje_meritos !== null && $postulacion->puntaje_examen !== null && $postulacion->puntaje_final !== null,
                 409, 'Solo se pueden designar postulaciones habilitadas con resultado completo.');
             abort_if(Designacion::query()->where('id_postulacion', $postulacion->id_postulacion)->exists(), 409, 'La postulación ya tiene una designación registrada.');
             $isCatedra = $postulacion->oferta->ofertaCatedra !== null;
-            abort_if($isCatedra && ! empty($data['id_oferta_turno']), 422, 'Cátedra no utiliza turno.');
-            abort_if(! $isCatedra && empty($data['id_oferta_turno']), 422, 'Sala de Cómputo requiere un turno de la oferta.');
+            abort_if($isCatedra && ! empty($data['id_turno']), 422, 'Cátedra no utiliza turno.');
+            abort_if(! $isCatedra && empty($data['id_turno']), 422, 'Sala de Cómputo requiere un turno.');
             $turnoOferta = null;
             if (! $isCatedra) {
-                $turnoOferta = OfertaTurno::query()->where('id_oferta', $oferta->id_oferta)
-                    ->with('turno.horario')->findOrFail($data['id_oferta_turno']);
+                $turnoOferta = OfertaTurno::query()->firstOrCreate([
+                    'id_oferta' => $oferta->id_oferta,
+                    'id_turno' => $data['id_turno'],
+                ]);
+                $turnoOferta->load('turno.horario');
                 $this->validarSolapamiento((int) $postulacion->id_postulante, $turnoOferta,
                     $data['fecha_inicio'] ?? null, $data['fecha_fin'] ?? null);
             }
@@ -172,7 +177,7 @@ class GestionResultadosController extends Controller
             $record = Designacion::query()->lockForUpdate()->findOrFail($designacion);
             abort_if($record->eliminado, 409, 'La designación ya fue dada de baja.');
             $convocatoria = $record->postulacion?->oferta?->convocatoria;
-            abort_if($convocatoria?->fecha_finalizacion, 409, 'El proceso ya fue finalizado.');
+            abort_if(mb_strtolower((string) $convocatoria?->estado) === 'finalizada', 409, 'El proceso ya fue finalizado.');
             $record->forceFill([
                 'eliminado' => true,
                 'fecha_eliminacion' => now(),
@@ -190,7 +195,7 @@ class GestionResultadosController extends Controller
         DB::transaction(function () use ($convocatoria): void {
             $call = Convocatoria::query()->lockForUpdate()->findOrFail($convocatoria);
             abort_unless($call->fecha_publicacion_resultados, 409, 'Debe publicar los resultados antes de finalizar el proceso.');
-            abort_if($call->fecha_finalizacion, 409, 'El proceso ya fue finalizado.');
+            abort_if(mb_strtolower((string) $call->estado) === 'finalizada', 409, 'El proceso ya fue finalizado.');
             $offerIds = OfertaAuxiliatura::query()->where('id_convocatoria', $convocatoria)->pluck('id_oferta');
             $incompletos = Postulacion::query()->whereIn('id_oferta', $offerIds)->where('estado_habilitacion', 'Habilitado')
                 ->where(fn (Builder $q) => $q->whereNull('puntaje_meritos')->orWhereNull('puntaje_examen')->orWhereNull('puntaje_final'))->exists();

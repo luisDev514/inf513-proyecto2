@@ -157,7 +157,7 @@ const DetalleResultadosPage = () => {
           </section>
         ) : null}
         <div className="my-4 flex flex-wrap gap-3">
-          {permissions?.calcular && !detail?.convocatoria.fecha_publicacion_resultados && (
+          {permissions?.calcular && (
             <button
               className="primary-button"
               onClick={() => void run(() => calcularResultadosOferta(Number(idOferta)))}
@@ -167,7 +167,8 @@ const DetalleResultadosPage = () => {
             </button>
           )}
           {permissions?.publicar &&
-            !detail?.convocatoria.fecha_publicacion_resultados &&
+            detail?.convocatoria.fecha_publicacion_resultados !== null &&
+            Date.parse(detail?.convocatoria.fecha_publicacion_resultados ?? '') <= Date.now() &&
             detail?.completo && (
               <button
                 className="primary-button"
@@ -179,7 +180,8 @@ const DetalleResultadosPage = () => {
             )}
           {permissions?.designar &&
             detail?.convocatoria.fecha_publicacion_resultados &&
-            !detail.convocatoria.fecha_finalizacion && (
+            (!detail.convocatoria.fecha_finalizacion ||
+              Date.parse(detail.convocatoria.fecha_finalizacion) > Date.now()) && (
               <button
                 className="secondary-button"
                 onClick={() => void run(() => finalizarProceso(detail.id_convocatoria))}
@@ -206,7 +208,7 @@ const DetalleResultadosPage = () => {
                 <th>Puesto</th>
                 <th>Postulante</th>
                 <th>Méritos / 40</th>
-                <th>Examen / 60</th>
+                <th>Evaluaciones registradas</th>
                 <th>Resultado / 100</th>
                 <th>Designación</th>
               </tr>
@@ -217,6 +219,15 @@ const DetalleResultadosPage = () => {
                   <td className="p-3">{row.puesto ?? '—'}</td>
                   <td className="p-3">{row.postulante}</td>
                   <td className="p-3">{row.puntaje_meritos ?? 'Pendiente'}</td>
+                  <td className="p-3">
+                    {row.evaluaciones.length === 0
+                      ? 'Sin evaluaciones'
+                      : row.evaluaciones.map((evaluacion, index) => (
+                          <div key={`${row.id_postulacion}-${index}`}>
+                            {evaluacion.area ?? 'Cátedra'}: {evaluacion.calificacion ?? 'Pendiente'} / 100
+                          </div>
+                        ))}
+                  </td>
                   <td className="p-3">{row.puntaje_examen ?? 'Pendiente'}</td>
                   <td className="p-3">{row.puntaje_final ?? 'Pendiente'}</td>
                   <td className="p-3">
@@ -224,7 +235,8 @@ const DetalleResultadosPage = () => {
                       'Designada'
                     ) : permissions?.designar &&
                       detail?.convocatoria.fecha_publicacion_resultados &&
-                      !detail.convocatoria.fecha_finalizacion ? (
+                      (!detail.convocatoria.fecha_finalizacion ||
+                        Date.parse(detail.convocatoria.fecha_finalizacion) > Date.now()) ? (
                       <Link
                         className="text-link"
                         to={`/resultados/designar?idPostulacion=${row.id_postulacion}&idOferta=${detail.id_oferta}`}
@@ -296,7 +308,7 @@ const DesignarPage = () => {
     try {
       await registrarDesignacion({
         id_postulacion: idPostulacion,
-        id_oferta_turno: turno ? Number(turno) : null,
+        id_turno: turno ? Number(turno) : null,
         ...values,
       });
       navigate(`/resultados/ofertas/${idOferta}`);
@@ -335,7 +347,7 @@ const DesignarPage = () => {
               >
                 <option value="">Seleccione un turno</option>
                 {detail.turnos.map((t) => (
-                  <option key={t.id_oferta_turno} value={t.id_oferta_turno}>
+                  <option key={t.id_turno} value={t.id_turno}>
                     {t.etiqueta}
                   </option>
                 ))}

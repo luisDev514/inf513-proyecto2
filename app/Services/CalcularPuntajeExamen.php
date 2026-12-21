@@ -36,22 +36,18 @@ class CalcularPuntajeExamen
         if ($areas->isEmpty()) {
             return ['completo' => false, 'puntaje' => null];
         }
-        $asignaciones = AsignacionEvaluador::query()->where('id_oferta', $oferta->id_oferta)
-            ->whereNotNull('id_area_oferta')->get()->keyBy('id_area_oferta');
-        if ($areas->contains(fn ($area) => ! $asignaciones->has($area->id_area_oferta))) {
-            return ['completo' => false, 'puntaje' => null];
-        }
-
-        $ids = $asignaciones->only($areas->pluck('id_area_oferta')->all())
-            ->pluck('id_asignacion_evaluador');
-        $evaluaciones = Evaluacion::query()->where('id_postulacion', $postulacion->id_postulacion)
-            ->whereIn('id_asignacion_evaluador', $ids)->whereNotNull('calificacion')
-            ->get()->keyBy('id_asignacion_evaluador');
         $ponderado = 0.0;
         foreach ($areas as $area) {
-            $asignacion = $asignaciones->get($area->id_area_oferta);
+            $asignacion = AsignacionEvaluador::query()
+                ->where('id_oferta', $oferta->id_oferta)
+                ->where('id_area_oferta', $area->id_area_oferta)
+                ->first();
             $evaluacion = $asignacion
-                ? $evaluaciones->get($asignacion->id_asignacion_evaluador)
+                ? Evaluacion::query()
+                    ->where('id_postulacion', $postulacion->id_postulacion)
+                    ->where('id_asignacion_evaluador', $asignacion->id_asignacion_evaluador)
+                    ->whereNotNull('calificacion')
+                    ->first()
                 : null;
             if (! $evaluacion || $evaluacion->calificacion === null) {
                 return ['completo' => false, 'puntaje' => null];

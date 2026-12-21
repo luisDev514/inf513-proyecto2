@@ -181,12 +181,16 @@ class GestionEvaluacionesController extends Controller
     public function programar(Request $request, int $postulacion, int $asignacion)
     {
         Gate::authorize('privilege', ['Evaluaciones', 'Registrar']);
-        $data = $request->validate(['fecha_programada' => ['required', 'date', 'after:now']]);
+        $data = $request->validate([
+            'fecha_programada' => ['required', 'date'],
+        ]);
+        $fechaProgramada = \Illuminate\Support\Carbon::parse($data['fecha_programada'], config('app.timezone'));
+        abort_unless($fechaProgramada->isFuture(), 422, 'La fecha programada debe ser posterior a la hora actual.');
         $persona = (int) $request->user()->id_persona;
         $p = Postulacion::query()->with('oferta.convocatoria')->findOrFail($postulacion);
         abort_unless($p->estado_habilitacion === 'Habilitado', 409, 'Solo se programan postulaciones habilitadas.');
         abort_if(mb_strtolower((string) $p->oferta?->convocatoria?->estado) === 'cancelada'
-            || $p->oferta?->convocatoria?->fecha_publicacion_resultados || $p->oferta?->convocatoria?->fecha_finalizacion,
+            || $p->oferta?->convocatoria?->estado === 'Finalizada',
             409, 'El proceso ya fue publicado o finalizado.');
         $assignment = AsignacionEvaluador::query()->where('id_oferta', $p->id_oferta)->findOrFail($asignacion);
         abort_unless(in_array($persona, [(int) $assignment->id_docente_titular, (int) $assignment->id_docente_suplente], true),
@@ -197,7 +201,7 @@ class GestionEvaluacionesController extends Controller
         ]);
         abort_if($evaluation->fecha_programada !== null, 409, 'La evaluación ya tiene una fecha programada; use la operación de reprogramación.');
         abort_if($evaluation->calificacion !== null, 409, 'La evaluación ya fue calificada.');
-        $evaluation->fecha_programada = $data['fecha_programada'];
+        $evaluation->fecha_programada = $fechaProgramada;
         $evaluation->save();
 
         return response()->json(['data' => ['id_evaluacion' => $evaluation->id_evaluacion,
@@ -230,7 +234,7 @@ class GestionEvaluacionesController extends Controller
         $p = Postulacion::query()->with('oferta.convocatoria')->findOrFail($postulacion);
         abort_unless($p->estado_habilitacion === 'Habilitado', 409, 'Solo se califican postulaciones habilitadas.');
         abort_if(mb_strtolower((string) $p->oferta?->convocatoria?->estado) === 'cancelada'
-            || $p->oferta?->convocatoria?->fecha_publicacion_resultados, 409,
+            || $p->oferta?->convocatoria?->estado === 'Finalizada', 409,
             'No se califican evaluaciones de convocatorias canceladas ni procesos con resultados publicados.');
         $assignment = AsignacionEvaluador::query()->where('id_oferta', $p->id_oferta)->findOrFail($asignacion);
         abort_unless(in_array($persona, [(int) $assignment->id_docente_titular, (int) $assignment->id_docente_suplente], true), 403, 'El docente no pertenece a la asignación.');

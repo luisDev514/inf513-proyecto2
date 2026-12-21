@@ -83,12 +83,8 @@ class GestionConvocatoriasController extends Controller
             $registro = Convocatoria::query()->lockForUpdate()->findOrFail($id);
             abort_unless(mb_strtolower(trim((string) $registro->estado)) === 'publicada', 409,
                 'Solo se puede iniciar la evaluación de una convocatoria publicada.');
-            abort_if($registro->fecha_publicacion_resultados || $registro->fecha_finalizacion, 409,
-                'El proceso ya fue publicado o finalizado.');
             abort_unless($registro->fecha_cierre && Carbon::parse($registro->fecha_cierre)->lte(now()), 409,
                 'El periodo de postulación todavía no ha concluido.');
-            abort_unless($registro->fecha_inicio_evaluacion && Carbon::parse($registro->fecha_inicio_evaluacion)->lte(now()), 409,
-                'La fecha de inicio de evaluación todavía no ha llegado o no fue configurada.');
 
             abort_unless(DB::table('Oferta_auxiliatura')->where('id_convocatoria', $id)->exists(), 409,
                 'La convocatoria no tiene ofertas para evaluar.');

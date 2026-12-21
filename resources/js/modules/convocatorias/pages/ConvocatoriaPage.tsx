@@ -231,7 +231,7 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
                       >
                         {iniciandoEvaluacion ? 'Iniciando evaluación…' : 'Iniciar evaluación'}
                       </button>
-                      {!fechaEvaluacionLlegada && (
+                      {!fechaCierreVencida && (
                         <button
                           className="secondary-button"
                           disabled={cancelando}
@@ -241,7 +241,7 @@ const ConvocatoriaPage = ({ modo }: ConvocatoriaPageProps) => {
                           {cancelando ? 'Cancelando…' : 'Cancelar convocatoria'}
                         </button>
                       )}
-                      {(!fechaCierreVencida || !fechaEvaluacionLlegada) && (
+                      {!fechaCierreVencida && (
                         <p className="text-sm text-content-secondary">
                           Se habilitará cuando cierre el periodo y llegue la fecha de inicio
                           configurada.
