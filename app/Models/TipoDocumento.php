@@ -13,6 +13,8 @@ class TipoDocumento extends Model
 
     public $timestamps = false;
 
+    protected $fillable = ['nombre', 'descripcion'];
+
     public function documentos(): HasMany
     {
         return $this->hasMany(DocumentoPostulacion::class, 'id_tipo_documento', 'id_tipo_documento');

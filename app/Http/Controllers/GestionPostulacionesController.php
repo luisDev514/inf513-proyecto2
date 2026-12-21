@@ -94,22 +94,21 @@ class GestionPostulacionesController extends Controller
                 throw ValidationException::withMessages(['id_oferta' => ['Ya existe una postulación para esta oferta.']]);
             }
 
-            $tipoMeritos = $this->tipoDocumentoMeritos();
-            abort_unless($tipoMeritos, 409, 'El catálogo no tiene definido el tipo documental del formulario oficial de méritos.');
-            $formularioMeritos = DocumentoPostulacion::query()
-                ->where('id_postulante', $persona)
-                ->where('id_convocatoria', $convocatoria->id_convocatoria)
-                ->where('id_tipo_documento', $tipoMeritos->id_tipo_documento)
-                ->exists();
-            abort_unless($formularioMeritos, 409, 'Debe cargar el formulario oficial de méritos antes de postular.');
-
             $maximo = $convocatoria->max_postulaciones === null ? 4 : (int) $convocatoria->max_postulaciones;
             $cantidad = Postulacion::query()
                 ->where('id_postulante', $persona)
                 ->whereHas('oferta', fn (Builder $consulta) => $consulta->where('id_convocatoria', $convocatoria->id_convocatoria))
-                ->where(fn (Builder $consulta) => $consulta->whereNull('estado_habilitacion')->orWhereRaw('LOWER(TRIM(estado_habilitacion)) <> ?', ['rechazado']))
                 ->count();
             abort_if($cantidad >= $maximo, 409, 'Alcanzó el máximo de postulaciones para esta convocatoria.');
+
+            $especializacion = $oferta->ofertaCatedra()->exists() ? 'catedra' : 'sala de computo';
+            $requisitos = $convocatoria->requisitos()->get()
+                ->filter(fn (ConvocatoriaRequisito $requisito): bool => $this->requisitoAplica($requisito, $especializacion));
+            abort_if(
+                $requisitos->isEmpty(),
+                409,
+                'La oferta no tiene requisitos aplicables y no admite postulaciones.',
+            );
 
             $postulacion = Postulacion::query()->create([
                 'id_postulante' => $persona,
@@ -120,20 +119,16 @@ class GestionPostulacionesController extends Controller
                     ->value('puntaje_meritos'),
             ]);
 
-            $especializacion = $oferta->ofertaCatedra()->exists() ? 'catedra' : 'sala de computo';
-            $requisitos = $convocatoria->requisitos()->get()
-                ->filter(fn (ConvocatoriaRequisito $requisito): bool => $this->requisitoAplica($requisito, $especializacion));
-
             foreach ($requisitos as $requisito) {
                 $verificacion = VerificacionRequisito::query()->create([
                     'id_postulacion' => $postulacion->id_postulacion,
                     'id_convocatoria_requisito' => $requisito->id_convocatoria_requisito,
                 ]);
 
-                $documento = $this->documentoParaRequisito($persona, $convocatoria->id_convocatoria, $requisito);
-                if ($documento) {
+                foreach ($this->documentosParaRequisito($persona, $convocatoria->id_convocatoria, $requisito) as $documento) {
                     $verificacion->documentos()->syncWithoutDetaching([$documento->id_documento]);
                 }
+
             }
 
             return $postulacion;
@@ -202,8 +197,7 @@ class GestionPostulacionesController extends Controller
         Gate::authorize('privilege', ['Postulaciones', 'Registrar']);
         $persona = $this->asegurarPostulante($request);
         $datos = $request->validate([
-            'id_tipo_documento' => ['required', 'integer', 'exists:Tipo_Documento,id_tipo_documento'],
-            'id_convocatoria_requisito' => ['nullable', 'integer', 'exists:Convocatoria_Requisito,id_convocatoria_requisito'],
+            'id_convocatoria_requisito' => ['required', 'integer', 'exists:Convocatoria_Requisito,id_convocatoria_requisito'],
             'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
         $registro = Convocatoria::query()->findOrFail($convocatoria);
@@ -234,10 +228,14 @@ class GestionPostulacionesController extends Controller
                 $convocatoriaBloqueada = Convocatoria::query()->lockForUpdate()->findOrFail($convocatoria);
                 abort_unless(mb_strtolower(trim((string) $convocatoriaBloqueada->estado)) === 'publicada', 409, 'Solo se pueden cargar documentos para una convocatoria publicada.');
                 abort_if($convocatoriaBloqueada->fecha_inicio_evaluacion && Carbon::parse($convocatoriaBloqueada->fecha_inicio_evaluacion)->isPast(), 409, 'La evaluación ya inició y los documentos están bloqueados.');
+                $idTipoDocumento = TipoDocumento::query()->firstOrCreate(
+                    ['nombre' => ConvocatoriaRequisito::query()->findOrFail((int) $datos['id_convocatoria_requisito'])->nombre],
+                    ['descripcion' => 'Documento presentado para cumplir el requisito de convocatoria.'],
+                )->id_tipo_documento;
                 $registro = DocumentoPostulacion::query()
                     ->where('id_postulante', $persona)
                     ->where('id_convocatoria', $convocatoria)
-                    ->where('id_tipo_documento', $datos['id_tipo_documento'])
+                    ->where('id_tipo_documento', $idTipoDocumento)
                     ->lockForUpdate()
                     ->first();
 
@@ -248,31 +246,16 @@ class GestionPostulacionesController extends Controller
                     $registro = DocumentoPostulacion::query()->create([
                         'id_postulante' => $persona,
                         'id_convocatoria' => $convocatoria,
-                        'id_tipo_documento' => $datos['id_tipo_documento'],
+                        'id_tipo_documento' => $idTipoDocumento,
                         'archivo' => $rutaNueva,
                         'fecha_carga' => now(),
                     ]);
                 }
 
-                $tipo = TipoDocumento::query()->findOrFail($datos['id_tipo_documento']);
                 if ($verificacionesDelRequisito->isNotEmpty()) {
                     foreach ($verificacionesDelRequisito as $verificacion) {
                         $verificacion->documentos()->syncWithoutDetaching([$registro->id_documento]);
                     }
-                }
-                $verificaciones = VerificacionRequisito::query()
-                    ->whereHas('postulacion', function (Builder $consulta) use ($persona, $convocatoria): void {
-                        $consulta->where('id_postulante', $persona)
-                            ->whereHas('oferta', fn (Builder $oferta) => $oferta->where('id_convocatoria', $convocatoria));
-                    })
-                    ->with('requisitoConvocatoria')
-                    ->get()
-                    ->filter(fn (VerificacionRequisito $verificacion): bool => $this->normalizar(
-                        $verificacion->requisitoConvocatoria?->tipo_acreditacion,
-                    ) === $this->normalizar($tipo->nombre));
-
-                foreach ($verificaciones as $verificacion) {
-                    $verificacion->documentos()->syncWithoutDetaching([$registro->id_documento]);
                 }
 
                 return $registro->load('tipoDocumento');
@@ -343,10 +326,9 @@ class GestionPostulacionesController extends Controller
                     ->where('id_convocatoria', $oferta->id_convocatoria)
                     ->pluck('id_tipo_documento')
                 : collect();
-            $datos['postulaciones_vigentes'] = $persona !== null
+            $datos['postulaciones_registradas'] = $persona !== null
                 ? Postulacion::query()->where('id_postulante', $persona)
                     ->whereHas('oferta', fn (Builder $consulta) => $consulta->where('id_convocatoria', $oferta->id_convocatoria))
-                    ->where(fn (Builder $consulta) => $consulta->whereNull('estado_habilitacion')->orWhereRaw('LOWER(TRIM(estado_habilitacion)) <> ?', ['rechazado']))
                     ->count()
                 : 0;
         }
@@ -393,28 +375,29 @@ class GestionPostulacionesController extends Controller
             ->first(fn (TipoDocumento $tipo): bool => Str::contains($this->normalizar($tipo->nombre), 'merit'));
     }
 
+    private function documentosParaRequisito(int $persona, int $convocatoria, ConvocatoriaRequisito $requisito)
+    {
+        return DocumentoPostulacion::query()
+            ->where('id_postulante', $persona)
+            ->where('id_convocatoria', $convocatoria)
+            ->where(function (Builder $consulta) use ($persona, $convocatoria, $requisito): void {
+                $consulta->whereHas('verificaciones', function (Builder $verificaciones) use ($persona, $convocatoria, $requisito): void {
+                    $verificaciones->where('id_convocatoria_requisito', $requisito->id_convocatoria_requisito)
+                        ->whereHas('postulacion', function (Builder $postulacion) use ($persona, $convocatoria): void {
+                            $postulacion->where('id_postulante', $persona)
+                                ->whereHas('oferta', fn (Builder $oferta) => $oferta->where('id_convocatoria', $convocatoria));
+                        });
+                })->orWhereHas('tipoDocumento', fn (Builder $tipo) => $tipo->where('nombre', $requisito->nombre));
+            })
+            ->orderBy('id_documento')
+            ->get();
+    }
+
     private function requisitoAplica(ConvocatoriaRequisito $requisito, string $especializacion): bool
     {
         $aplicacion = Str::ascii(mb_strtolower(trim((string) $requisito->tipo_aplicacion)));
 
         return $aplicacion === 'general' || $aplicacion === $especializacion;
-    }
-
-    private function documentoParaRequisito(int $persona, int $convocatoria, ConvocatoriaRequisito $requisito): ?DocumentoPostulacion
-    {
-        $acreditacion = $this->normalizar($requisito->tipo_acreditacion);
-        if ($acreditacion === '') {
-            return null;
-        }
-
-        return DocumentoPostulacion::query()
-            ->where('id_postulante', $persona)
-            ->where('id_convocatoria', $convocatoria)
-            ->with('tipoDocumento')
-            ->get()
-            ->first(fn (DocumentoPostulacion $documento): bool => $this->normalizar(
-                $documento->tipoDocumento?->nombre,
-            ) === $acreditacion);
     }
 
     private function normalizar(?string $valor): string

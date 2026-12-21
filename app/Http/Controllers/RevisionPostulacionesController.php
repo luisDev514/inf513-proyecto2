@@ -12,7 +12,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RevisionPostulacionesController extends Controller
@@ -76,6 +75,11 @@ class RevisionPostulacionesController extends Controller
         abort_unless($v, 404);
         abort_if($v->estado === 'Cumplido', 409, 'El requisito ya fue cumplido y no admite otra revisión.');
 
+        $v->loadMissing('requisitoConvocatoria');
+        if ($datos['estado'] === 'Cumplido' && $v->requisitoConvocatoria?->tipo_acreditacion === 'Documental') {
+            abort_unless($v->documentos()->exists(), 409, 'Adjunte un documento a este requisito antes de marcarlo como cumplido.');
+        }
+
         DB::transaction(function () use ($p, $v, $datos, $request): void {
             $v->forceFill([
                 'estado' => $datos['estado'],
@@ -131,7 +135,6 @@ class RevisionPostulacionesController extends Controller
         abort_if(now()->greaterThan($deadline), 409, 'El plazo de subsanación finalizó.');
         abort_if(in_array($v->postulacion->estado_habilitacion, ['Habilitado', 'Rechazado'], true), 409);
         $tipo = TipoDocumento::query()->findOrFail($datos['id_tipo_documento']);
-        abort_unless($this->normalizar($tipo->nombre) === $this->normalizar($v->requisitoConvocatoria->tipo_acreditacion), 422, 'El tipo de documento no corresponde al requisito observado.');
 
         $ruta = $request->file('archivo')->store('expedientes/'.(int) $v->postulacion->oferta->id_convocatoria.'/'.$persona, 'local');
         try {
@@ -201,10 +204,5 @@ class RevisionPostulacionesController extends Controller
                 ? Carbon::parse($v->fecha_verificacion)->addHours((int) config('auxiliatorias.subsanacion_horas', 48)) : null,
             'documentos' => $v->documentos->map(fn ($d) => ['id_documento' => $d->id_documento, 'tipo' => $d->tipoDocumento?->nombre, 'fecha_carga' => $d->fecha_carga]),
         ])];
-    }
-
-    private function normalizar(?string $value): string
-    {
-        return Str::ascii(mb_strtolower(trim((string) $value)));
     }
 }

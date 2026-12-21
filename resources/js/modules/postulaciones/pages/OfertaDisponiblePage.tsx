@@ -52,9 +52,12 @@ const OfertaDisponiblePage = () => {
     setMensaje(null);
     try {
       await registrarPostulacion(oferta.id_oferta);
-      navigate('/mis-postulaciones', {
+      navigate(`/mis-postulaciones/expediente/${oferta.id_convocatoria}`, {
         replace: true,
-        state: { mensaje: 'La postulación fue registrada.' },
+        state: {
+          mensaje:
+            'La postulación fue registrada. Ahora puede cargar los documentos asociados a sus requisitos desde este expediente.',
+        },
       });
     } catch (error: unknown) {
       setMensaje(
@@ -65,27 +68,11 @@ const OfertaDisponiblePage = () => {
     }
   };
 
-  const documentosRequeridos =
-    oferta?.requisitos?.map((requisito) => {
-      const tipo = oferta.tipos_documento?.find(
-        (documento) =>
-          documento.nombre
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLocaleLowerCase()
-            .trim() ===
-          requisito.tipo_acreditacion
-            ?.normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLocaleLowerCase()
-            .trim(),
-      );
-      return { requisito, tipo };
-    }) ?? [];
-  const cupoAlcanzado = (oferta?.postulaciones_vigentes ?? 0) >= (oferta?.max_postulaciones ?? 0);
-  const puedePostular = Boolean(
-    permisos?.registrar && oferta?.formulario_meritos_cargado && !cupoAlcanzado,
-  );
+  const requisitosAplicables = oferta?.requisitos ?? [];
+  const sinRequisitosAplicables = oferta !== null && requisitosAplicables.length === 0;
+  const cupoAlcanzado =
+    (oferta?.postulaciones_registradas ?? 0) >= (oferta?.max_postulaciones ?? 0);
+  const puedePostular = Boolean(permisos?.registrar && !cupoAlcanzado && !sinRequisitosAplicables);
 
   return (
     <main className="page-surface">
@@ -128,17 +115,21 @@ const OfertaDisponiblePage = () => {
                 <dd>{oferta.cantidad_plazas}</dd>
               </div>
               <div>
-                <dt className="field-label">Límite de postulaciones</dt>
+                <dt className="field-label">Postulaciones registradas / máximo</dt>
                 <dd>
-                  {oferta.postulaciones_vigentes} de {oferta.max_postulaciones}
+                  {oferta.postulaciones_registradas} de {oferta.max_postulaciones}
                 </dd>
               </div>
             </dl>
             <section className="content-section">
               <h2 className="section-heading">Requisitos de la convocatoria</h2>
-              {documentosRequeridos.length ? (
+              <p className="mt-2 text-sm text-secondary">
+                Registre la postulación para habilitar la carga de los documentos definidos para
+                cada requisito.
+              </p>
+              {requisitosAplicables.length ? (
                 <ul className="mt-4 space-y-3">
-                  {documentosRequeridos.map(({ requisito, tipo }) => (
+                  {requisitosAplicables.map((requisito) => (
                     <li
                       className="rounded-xl border border-line-default p-4"
                       key={requisito.id_convocatoria_requisito}
@@ -150,63 +141,26 @@ const OfertaDisponiblePage = () => {
                       <p className="mt-2 text-sm text-secondary">
                         Acreditación: {requisito.tipo_acreditacion ?? 'No especificada'}
                       </p>
-                      {!tipo && (
-                        <p className="mt-2 feedback-warning text-sm">
-                          No hay un tipo documental del catálogo que coincida con esta acreditación.
-                        </p>
-                      )}
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-3 text-sm text-secondary">
-                  Esta oferta no tiene requisitos de convocatoria aplicables.
+                  Esta oferta no tiene requisitos aplicables y no admite postulaciones.
                 </p>
               )}
-            </section>
-            <section className="content-section">
-              <h2 className="section-heading">Expediente digital</h2>
-              <p className="page-description">
-                El formulario oficial de méritos es obligatorio y se reutiliza en las postulaciones
-                a esta convocatoria.
-              </p>
-              <p className="mt-3 text-sm">
-                Formulario de méritos:{' '}
-                {oferta.formulario_meritos_cargado ? 'Cargado' : 'Pendiente de cargar'}
-              </p>
-              {oferta.tipo_documento_meritos && !oferta.formulario_meritos_cargado && (
-                <Link
-                  className="mt-3 inline-flex text-link"
-                  to={`/mis-postulaciones/expediente/${oferta.id_convocatoria}/documentos/cargar?idTipoDocumento=${oferta.tipo_documento_meritos.id_tipo_documento}`}
-                >
-                  Cargar formulario de méritos
-                </Link>
-              )}
-              <Link
-                className="mt-3 block text-link"
-                to={`/mis-postulaciones/expediente/${oferta.id_convocatoria}`}
-              >
-                Abrir expediente de la convocatoria
-              </Link>
             </section>
             {cupoAlcanzado && (
               <p className="mt-4 feedback-warning" role="status">
                 Alcanzó el máximo de postulaciones para esta convocatoria.
               </p>
             )}
-            {permisos?.registrar && !oferta.tipo_documento_meritos && (
-              <p className="mt-4 feedback-error" role="alert">
-                El catálogo todavía no define el formulario de méritos; no se puede registrar la
+            {permisos && !permisos.registrar && (
+              <p className="mt-4 feedback-warning" role="status">
+                Su cuenta puede consultar esta oferta, pero no tiene privilegio para registrar una
                 postulación.
               </p>
             )}
-            {permisos?.registrar &&
-              oferta.tipo_documento_meritos &&
-              !oferta.formulario_meritos_cargado && (
-                <p className="mt-4 feedback-warning" role="status">
-                  Cargue el formulario de méritos antes de postular.
-                </p>
-              )}
             {permisos?.registrar && (
               <button
                 className="primary-button mt-6"

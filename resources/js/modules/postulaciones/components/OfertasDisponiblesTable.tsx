@@ -28,7 +28,7 @@ const OfertasDisponiblesTable = ({ ofertas }: OfertasDisponiblesTableProps) => (
             <td>{oferta.cantidad_plazas}</td>
             <td>
               <Link className="text-link" to={`/postulaciones/ofertas/${oferta.id_oferta}`}>
-                Consultar detalle
+                Ver detalle y postular
               </Link>
             </td>
           </tr>
@@ -36,7 +36,9 @@ const OfertasDisponiblesTable = ({ ofertas }: OfertasDisponiblesTableProps) => (
       </tbody>
     </table>
     {ofertas.length === 0 && (
-      <p className="mt-4 text-sm text-secondary">No hay ofertas abiertas para postular.</p>
+      <p className="mt-4 text-sm text-secondary">
+        No hay ofertas abiertas sin una postulación previa para esta cuenta.
+      </p>
     )}
   </div>
 );

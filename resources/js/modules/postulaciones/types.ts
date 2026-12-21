@@ -49,7 +49,7 @@ export interface OfertaDisponible {
   numero_convocatoria: number | null;
   gestion: number | null;
   max_postulaciones: number;
-  postulaciones_vigentes?: number;
+  postulaciones_registradas?: number;
   tipo: 'Cátedra' | 'Sala de Cómputo';
   descripcion: string | null;
   cantidad_plazas: number;

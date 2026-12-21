@@ -74,13 +74,13 @@ export const consultarExpediente = async (
 
 export const cargarDocumento = async (
   idConvocatoria: number,
-  idTipoDocumento: number,
+  idTipoDocumento: number | undefined,
   archivo: File,
   idConvocatoriaRequisito?: number,
 ): Promise<void> => {
   const ruta = endpointConParametros(ApiEndpoints.POSTULACIONES_DOCUMENTOS, { idConvocatoria });
   const datos = new FormData();
-  datos.append('id_tipo_documento', String(idTipoDocumento));
+  if (idTipoDocumento) datos.append('id_tipo_documento', String(idTipoDocumento));
   datos.append('archivo', archivo);
   if (idConvocatoriaRequisito) {
     datos.append('id_convocatoria_requisito', String(idConvocatoriaRequisito));

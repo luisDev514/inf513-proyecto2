@@ -15,6 +15,7 @@ const MisPostulacionesPage = () => {
   const [pagina, setPagina] = useState(1);
   const [ultimaPagina, setUltimaPagina] = useState(1);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [mensajeExitoso, setMensajeExitoso] = useState(false);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ const MisPostulacionesPage = () => {
         setPermisos(permisosActuales);
         if (!permisosActuales.listar) {
           setPostulaciones([]);
+          setMensajeExitoso(false);
           setMensaje('No tiene privilegio para consultar sus postulaciones.');
           return;
         }
@@ -35,9 +37,13 @@ const MisPostulacionesPage = () => {
         setPostulaciones(respuesta.data);
         setUltimaPagina(respuesta.meta?.last_page ?? respuesta.last_page ?? 1);
         const estado = location.state as { mensaje?: string } | null;
-        if (estado?.mensaje) setMensaje(estado.mensaje);
+        if (estado?.mensaje) {
+          setMensajeExitoso(true);
+          setMensaje(estado.mensaje);
+        }
       } catch (error: unknown) {
         if (controlador.signal.aborted) return;
+        setMensajeExitoso(false);
         setMensaje(
           error instanceof ApiError && error.status === 401
             ? 'Inicie sesión para consultar sus postulaciones.'
@@ -71,8 +77,8 @@ const MisPostulacionesPage = () => {
           )}
         </header>
         {mensaje && (
-          <div className="mt-5" role="alert">
-            <p className="text-sm text-rose-700 dark:text-rose-300">{mensaje}</p>
+          <div className="mt-5" role={mensajeExitoso ? 'status' : 'alert'}>
+            <p className={mensajeExitoso ? 'feedback-success' : 'feedback-error'}>{mensaje}</p>
             {mensaje.startsWith('Inicie sesión') && (
               <Link className="mt-2 inline-block text-sm text-blue-700 underline" to="/login">
                 Iniciar sesión

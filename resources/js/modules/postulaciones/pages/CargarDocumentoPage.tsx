@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
@@ -8,14 +8,17 @@ import {
   consultarExpediente,
   obtenerPermisosMisPostulaciones,
 } from '../services/postulacionesService';
-import type { ExpedienteDigital } from '../types';
+import type { ExpedienteDigital, RequisitoExpediente } from '../types';
 
 const esquemaDocumento = z.object({
-  id_tipo_documento: z.string().min(1, 'Seleccione un tipo de documento.'),
+  id_tipo_documento: z.string().optional(),
   archivo: z
-    .custom<File>(
-      (valor) => typeof File !== 'undefined' && valor instanceof File,
-      'Seleccione un archivo PDF, JPG o PNG.',
+    .custom<File | undefined>()
+    .pipe(
+      z.custom<File>(
+        (valor) => typeof File !== 'undefined' && valor instanceof File,
+        'Seleccione un archivo PDF, JPG o PNG.',
+      ),
     )
     .refine((archivo) => archivo.size <= 10 * 1024 * 1024, 'El archivo no debe superar 10 MB.')
     .refine(
@@ -25,6 +28,7 @@ const esquemaDocumento = z.object({
 });
 
 type ValoresDocumento = z.infer<typeof esquemaDocumento>;
+type EntradaDocumento = z.input<typeof esquemaDocumento>;
 
 const CargarDocumentoPage = () => {
   const { idConvocatoria } = useParams();
@@ -33,17 +37,20 @@ const CargarDocumentoPage = () => {
   const idTipoInicial = parametros.get('idTipoDocumento') ?? '';
   const idRequisito = Number(parametros.get('idConvocatoriaRequisito')) || undefined;
   const [expediente, setExpediente] = useState<ExpedienteDigital | null>(null);
+  const [requisitoSeleccionado, setRequisitoSeleccionado] = useState<RequisitoExpediente | null>(
+    null,
+  );
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const {
     register,
     handleSubmit,
+    control,
     setError,
-    setValue,
     watch,
     formState: { errors },
-  } = useForm<ValoresDocumento>({
+  } = useForm<EntradaDocumento, unknown, ValoresDocumento>({
     resolver: zodResolver(esquemaDocumento),
     defaultValues: { id_tipo_documento: idTipoInicial },
   });
@@ -73,22 +80,7 @@ const CargarDocumentoPage = () => {
               'El requisito no corresponde a una postulación propia de esta convocatoria.',
             );
           } else {
-            const acreditacion = requisito.tipo_acreditacion
-              ?.normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .toLocaleLowerCase()
-              .trim();
-            const tipoCoincidente = datos.tipos_documento.find(
-              (tipo) =>
-                tipo.nombre
-                  .normalize('NFD')
-                  .replace(/[\u0300-\u036f]/g, '')
-                  .toLocaleLowerCase()
-                  .trim() === acreditacion,
-            );
-            if (tipoCoincidente && !idTipoInicial) {
-              setValue('id_tipo_documento', String(tipoCoincidente.id_tipo_documento));
-            }
+            setRequisitoSeleccionado(requisito);
           }
         }
       } catch (error: unknown) {
@@ -103,19 +95,23 @@ const CargarDocumentoPage = () => {
     };
     void cargar();
     return () => controlador.abort();
-  }, [idConvocatoria, idRequisito, idTipoInicial, setValue]);
+  }, [idConvocatoria, idRequisito, idTipoInicial]);
 
   const tipo = expediente?.tipos_documento.find(
     (item) => item.id_tipo_documento === Number(idTipoSeleccionado),
   );
   const guardar = async (valores: ValoresDocumento): Promise<void> => {
     if (!idConvocatoria) return;
+    if (!idRequisito && !valores.id_tipo_documento) {
+      setError('id_tipo_documento', { message: 'Seleccione un tipo de documento.' });
+      return;
+    }
     setEnviando(true);
     setMensaje(null);
     try {
       await cargarDocumento(
         Number(idConvocatoria),
-        Number(valores.id_tipo_documento),
+        valores.id_tipo_documento ? Number(valores.id_tipo_documento) : undefined,
         valores.archivo,
         idRequisito,
       );
@@ -143,7 +139,13 @@ const CargarDocumentoPage = () => {
     <main className="page-surface">
       <section className="w-full rounded-3xl card-surface p-7">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="page-heading">{tipo ? `Cargar ${tipo.nombre}` : 'Cargar documento'}</h1>
+          <h1 className="page-heading">
+            {requisitoSeleccionado
+              ? `Cumplir requisito: ${requisitoSeleccionado.nombre}`
+              : tipo
+                ? `Cargar ${tipo.nombre}`
+                : 'Cargar documento'}
+          </h1>
           <Link className="secondary-button" to={enlaceExpediente}>
             Cancelar
           </Link>
@@ -167,32 +169,49 @@ const CargarDocumentoPage = () => {
               PDF, JPG o PNG, máximo 10 MB. Un documento por tipo se conserva para el postulante
               durante esta convocatoria.
             </p>
-            <label className="field-label">
-              Tipo de documento
-              <select className="field-input" {...register('id_tipo_documento')}>
-                <option value="">Seleccione el tipo documental</option>
-                {expediente.tipos_documento.map((tipoDocumento) => (
-                  <option
-                    key={tipoDocumento.id_tipo_documento}
-                    value={tipoDocumento.id_tipo_documento}
-                  >
-                    {tipoDocumento.nombre}
-                  </option>
-                ))}
-              </select>
-              {errors.id_tipo_documento && (
-                <span className="field-error">{errors.id_tipo_documento.message}</span>
-              )}
-            </label>
+            {requisitoSeleccionado && (
+              <p className="feedback-warning" role="status">
+                El archivo que cargue quedará asociado a este requisito y se presentará para su
+                revisión. El tipo documental solo clasifica el archivo dentro del expediente.
+              </p>
+            )}
+            {!requisitoSeleccionado && (
+              <label className="field-label">
+                Tipo de documento
+                <select className="field-input" {...register('id_tipo_documento')}>
+                  <option value="">Seleccione el tipo documental</option>
+                  {expediente.tipos_documento.map((tipoDocumento) => (
+                    <option
+                      key={tipoDocumento.id_tipo_documento}
+                      value={tipoDocumento.id_tipo_documento}
+                    >
+                      {tipoDocumento.nombre}
+                    </option>
+                  ))}
+                </select>
+                {errors.id_tipo_documento && (
+                  <span className="field-error">{errors.id_tipo_documento.message}</span>
+                )}
+              </label>
+            )}
             <label className="field-label">
               Archivo
-              <input
-                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                className="field-input"
-                type="file"
-                {...register('archivo', {
-                  setValueAs: (archivos: FileList | null) => archivos?.item(0),
-                })}
+              <Controller
+                control={control}
+                name="archivo"
+                render={({ field }) => (
+                  <input
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    className="field-input"
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    onChange={(evento) =>
+                      field.onChange(evento.currentTarget.files?.item(0) ?? undefined)
+                    }
+                    ref={field.ref}
+                    type="file"
+                  />
+                )}
               />
               {errors.archivo && <span className="field-error">{errors.archivo.message}</span>}
             </label>

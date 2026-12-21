@@ -13,11 +13,14 @@ const ExpedientePage = () => {
   const { idConvocatoria } = useParams();
   const [expediente, setExpediente] = useState<ExpedienteDigital | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [mensajeExitoso, setMensajeExitoso] = useState(false);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     const controlador = new AbortController();
     const cargar = async (): Promise<void> => {
+      setMensaje(null);
+      setMensajeExitoso(false);
       if (!idConvocatoria || !Number.isInteger(Number(idConvocatoria))) {
         setMensaje('La convocatoria indicada no es válida.');
         setCargando(false);
@@ -26,14 +29,19 @@ const ExpedientePage = () => {
       try {
         const permisos = await obtenerPermisosMisPostulaciones(controlador.signal);
         if (!permisos.listar) {
+          setMensajeExitoso(false);
           setMensaje('No tiene privilegio para consultar su expediente digital.');
           return;
         }
         setExpediente(await consultarExpediente(Number(idConvocatoria), controlador.signal));
         const estado = location.state as { mensaje?: string } | null;
-        if (estado?.mensaje) setMensaje(estado.mensaje);
+        if (estado?.mensaje) {
+          setMensajeExitoso(true);
+          setMensaje(estado.mensaje);
+        }
       } catch (error: unknown) {
         if (controlador.signal.aborted) return;
+        setMensajeExitoso(false);
         setMensaje(
           error instanceof ApiError && error.status === 401
             ? 'Inicie sesión para consultar su expediente.'
@@ -53,8 +61,10 @@ const ExpedientePage = () => {
     expediente?.convocatoria.fecha_inicio_evaluacion &&
     new Date(expediente.convocatoria.fecha_inicio_evaluacion).getTime() <= Date.now(),
   );
-  const documentosPorTipo = new Map(
-    expediente?.documentos.map((documento) => [documento.id_tipo_documento, documento]) ?? [],
+  const requisitosDocumento = new Map(
+    expediente?.postulaciones
+      .flatMap((postulacion) => postulacion.requisitos)
+      .map((requisito) => [requisito.id_convocatoria_requisito, requisito]) ?? [],
   );
 
   return (
@@ -75,7 +85,10 @@ const ExpedientePage = () => {
           </Link>
         </header>
         {mensaje && (
-          <p className="mt-4 feedback-error" role="alert">
+          <p
+            className={`mt-4 ${mensajeExitoso ? 'feedback-success' : 'feedback-error'}`}
+            role={mensajeExitoso ? 'status' : 'alert'}
+          >
             {mensaje}
           </p>
         )}
@@ -86,64 +99,44 @@ const ExpedientePage = () => {
         ) : expediente ? (
           <>
             <section className="content-section">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="section-heading">Documentos de la convocatoria</h2>
-                {evaluacionIniciada && (
-                  <p className="feedback-warning text-sm">
-                    La evaluación inició; los documentos están bloqueados.
-                  </p>
-                )}
-              </div>
-              {expediente.tipos_documento.length ? (
+              <h2 className="section-heading">Documentos requeridos para estas postulaciones</h2>
+              {requisitosDocumento.size ? (
                 <div className="mt-4 overflow-x-auto">
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Tipo de documento</th>
-                        <th>Estado</th>
-                        <th>Fecha de carga</th>
+                        <th>Requisito</th>
+                        <th>Estado del documento</th>
+                        <th>Documento</th>
                         <th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {expediente.tipos_documento.map((tipo) => {
-                        const documento = documentosPorTipo.get(tipo.id_tipo_documento);
+                      {[...requisitosDocumento.values()].map((requisito) => {
+                        const documento = requisito.documentos[0];
                         return (
-                          <tr key={tipo.id_tipo_documento}>
+                          <tr key={requisito.id_convocatoria_requisito}>
+                            <td>{requisito.nombre ?? 'Requisito'}</td>
+                            <td>{documento ? 'Cargado' : 'Pendiente'}</td>
+                            <td>{documento?.tipo ?? '—'}</td>
                             <td>
-                              <span className="font-medium">{tipo.nombre}</span>
-                              {tipo.descripcion && (
-                                <span className="mt-1 block text-xs text-secondary">
-                                  {tipo.descripcion}
-                                </span>
+                              {documento && (
+                                <a
+                                  className="text-link"
+                                  download
+                                  href={rutaArchivoDocumento(documento.id_documento)}
+                                >
+                                  Consultar
+                                </a>
                               )}
-                            </td>
-                            <td>{documento ? 'Cargado y reutilizable' : 'Pendiente'}</td>
-                            <td>
-                              {documento?.fecha_carga
-                                ? new Date(documento.fecha_carga).toLocaleString()
-                                : '—'}
-                            </td>
-                            <td>
-                              <div className="flex flex-wrap gap-3">
-                                {documento && (
-                                  <a
-                                    className="text-link"
-                                    download
-                                    href={rutaArchivoDocumento(documento.id_documento)}
-                                  >
-                                    Consultar
-                                  </a>
-                                )}
-                                {!evaluacionIniciada && (
-                                  <Link
-                                    className="text-link"
-                                    to={`/mis-postulaciones/expediente/${expediente.convocatoria.id_convocatoria}/documentos/cargar?idTipoDocumento=${tipo.id_tipo_documento}`}
-                                  >
-                                    {documento ? 'Reemplazar' : 'Cargar'}
-                                  </Link>
-                                )}
-                              </div>
+                              {!evaluacionIniciada && (
+                                <Link
+                                  className="ml-3 text-link"
+                                  to={`/mis-postulaciones/expediente/${expediente.convocatoria.id_convocatoria}/documentos/cargar?idConvocatoriaRequisito=${requisito.id_convocatoria_requisito}`}
+                                >
+                                  {documento ? 'Reemplazar' : 'Cargar'}
+                                </Link>
+                              )}
                             </td>
                           </tr>
                         );
@@ -152,13 +145,13 @@ const ExpedientePage = () => {
                   </table>
                 </div>
               ) : (
-                <p className="mt-4 text-sm text-secondary">
-                  El catálogo no contiene tipos de documento.
+                <p className="mt-3 text-sm text-secondary">
+                  No hay documentos requeridos asociados a sus postulaciones de esta convocatoria.
                 </p>
               )}
             </section>
             <section className="content-section">
-              <h2 className="section-heading">Requisitos asociados a cada postulación</h2>
+              <h2 className="section-heading">Requisitos y documentos de cada postulación</h2>
               {expediente.postulaciones.length ? (
                 <div className="mt-4 space-y-5">
                   {expediente.postulaciones.map((postulacion) => (

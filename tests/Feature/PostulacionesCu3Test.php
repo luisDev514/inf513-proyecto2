@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\PostulanteRoleSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -65,6 +66,33 @@ class PostulacionesCu3Test extends TestCase
             ->assertJsonPath('data.listar', false);
     }
 
+    public function test_rol_postulante_base_puede_consultar_y_cargar_documentos(): void
+    {
+        $this->seed(PostulanteRoleSeeder::class);
+        $rol = (int) DB::table('Rol')->where('nombre', 'Postulante')->value('id_rol');
+        $usuario = $this->crearUsuarioPostulante('postulante-base@example.test', $rol, false);
+        $convocatoria = $this->crearConvocatoria();
+        $requisito = DB::table('Convocatoria_Requisito')->insertGetId([
+            'id_convocatoria' => $convocatoria,
+            'nombre' => 'Documento de identidad',
+            'tipo_aplicacion' => 'General',
+            'tipo_acreditacion' => 'Documental',
+        ], 'id_convocatoria_requisito');
+        $oferta = $this->crearOferta($convocatoria, 'Materia uno');
+
+        $this->actingAs($usuario, 'web')
+            ->getJson('/api/postulaciones/permisos')
+            ->assertOk()
+            ->assertJsonPath('data.listar', true)
+            ->assertJsonPath('data.registrar', true);
+
+        $this->postJson('/api/postulaciones', ['id_oferta' => $oferta])->assertCreated();
+        $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
+            'id_convocatoria_requisito' => $requisito,
+            'archivo' => UploadedFile::fake()->create('identidad.pdf', 20, 'application/pdf'),
+        ])->assertCreated();
+    }
+
     public function test_deny_prevalece_sobre_allow_al_listar_postulaciones(): void
     {
         $usuario = $this->crearUsuarioPostulante('denegado@example.test');
@@ -102,66 +130,40 @@ class PostulacionesCu3Test extends TestCase
             ->assertJsonPath('data.tipo', 'Cátedra');
     }
 
-    public function test_registra_postulaciones_con_meritos_y_reutiliza_documento_en_requisitos(): void
+    public function test_registra_postulaciones_y_reutiliza_documento_por_requisito_en_la_convocatoria(): void
     {
         $usuario = $this->crearUsuarioPostulante();
         $this->otorgar($usuario, 'Allow', 'Registrar');
         $convocatoria = $this->crearConvocatoria(['max_postulaciones' => 2]);
-        $tipoMeritos = $this->crearTipoDocumento('Formulario oficial de méritos');
-        $tipoCertificado = $this->crearTipoDocumento('Certificado académico');
         $requisito = DB::table('Convocatoria_Requisito')->insertGetId([
             'id_convocatoria' => $convocatoria,
-            'nombre' => 'Certificado académico',
+            'nombre' => 'Certificado academico',
             'tipo_aplicacion' => 'General',
-            'tipo_acreditacion' => 'Certificado académico',
+            'tipo_acreditacion' => 'Documental',
         ], 'id_convocatoria_requisito');
         $primeraOferta = $this->crearOferta($convocatoria, 'Materia uno');
         $segundaOferta = $this->crearOferta($convocatoria, 'Materia dos');
         $this->actingAs($usuario, 'web');
-
-        $this->postJson('/api/postulaciones', ['id_oferta' => $primeraOferta])->assertStatus(409);
-        $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-            'id_tipo_documento' => $tipoMeritos,
-            'archivo' => UploadedFile::fake()->create('meritos.pdf', 20, 'application/pdf'),
-        ])->assertCreated();
-        $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-            'id_tipo_documento' => $tipoCertificado,
-            'archivo' => UploadedFile::fake()->create('certificado.pdf', 20, 'application/pdf'),
-        ])->assertCreated();
-
         $primera = $this->postJson('/api/postulaciones', ['id_oferta' => $primeraOferta])
             ->assertCreated()->json('data.id_postulacion');
+        $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
+            'id_convocatoria_requisito' => $requisito,
+            'archivo' => UploadedFile::fake()->create('certificado.pdf', 20, 'application/pdf'),
+        ])->assertCreated();
         $this->postJson('/api/postulaciones', ['id_oferta' => $primeraOferta])->assertUnprocessable();
         $segunda = $this->postJson('/api/postulaciones', ['id_oferta' => $segundaOferta])
             ->assertCreated()->json('data.id_postulacion');
 
-        $this->assertDatabaseHas('Verificacion_Requisito', [
-            'id_postulacion' => $primera,
-            'id_convocatoria_requisito' => $requisito,
-            'estado' => null,
-        ]);
-        $this->assertDatabaseHas('Verificacion_Requisito', [
-            'id_postulacion' => $segunda,
-            'id_convocatoria_requisito' => $requisito,
-        ]);
-        $documento = DB::table('Documento_Postulacion')->where('id_tipo_documento', $tipoCertificado)->first();
-        $this->assertSame(1, DB::table('Documento_Postulacion')->where('id_convocatoria', $convocatoria)
-            ->where('id_postulante', $usuario->id_persona)->where('id_tipo_documento', $tipoCertificado)->count());
+        $this->assertDatabaseHas('Verificacion_Requisito', ['id_postulacion' => $primera, 'id_convocatoria_requisito' => $requisito]);
+        $this->assertDatabaseHas('Verificacion_Requisito', ['id_postulacion' => $segunda, 'id_convocatoria_requisito' => $requisito]);
+        $documento = DB::table('Documento_Postulacion')->where('id_convocatoria', $convocatoria)
+            ->where('id_postulante', $usuario->id_persona)->first();
         $verificaciones = DB::table('Verificacion_Requisito')->where('id_convocatoria_requisito', $requisito)->pluck('id_verificacion');
         $this->assertCount(2, $verificaciones);
         foreach ($verificaciones as $idVerificacion) {
-            $this->assertDatabaseHas('Verificacion_documento', [
-                'id_verificacion' => $idVerificacion,
-                'id_documento' => $documento->id_documento,
-            ]);
+            $this->assertDatabaseHas('Verificacion_documento', ['id_verificacion' => $idVerificacion, 'id_documento' => $documento->id_documento]);
         }
-
-        $this->getJson('/api/postulaciones/convocatorias/'.$convocatoria.'/expediente')
-            ->assertOk()
-            ->assertJsonCount(2, 'data.postulaciones')
-            ->assertJsonPath('data.postulaciones.0.requisitos.0.documentos.0.id_documento', $documento->id_documento);
     }
-
     public function test_respeta_limite_y_periodo_de_postulacion(): void
     {
         $usuario = $this->crearUsuarioPostulante();
@@ -169,8 +171,11 @@ class PostulacionesCu3Test extends TestCase
         $convocatoria = $this->crearConvocatoria(['max_postulaciones' => 1]);
         $ofertaUno = $this->crearOferta($convocatoria, 'Materia uno');
         $ofertaDos = $this->crearOferta($convocatoria, 'Materia dos');
-        $tipoMeritos = $this->crearTipoDocumento('Formulario oficial de méritos');
-        $this->subirArchivoMeritos($usuario, $convocatoria, $tipoMeritos);
+        DB::table('Convocatoria_Requisito')->insert([
+            'id_convocatoria' => $convocatoria,
+            'nombre' => 'Requisito general',
+            'tipo_aplicacion' => 'General',
+        ]);
 
         $this->actingAs($usuario, 'web')
             ->postJson('/api/postulaciones', ['id_oferta' => $ofertaUno])->assertCreated();
@@ -184,49 +189,72 @@ class PostulacionesCu3Test extends TestCase
         $this->postJson('/api/postulaciones', ['id_oferta' => $ofertaCerrada])->assertStatus(409);
     }
 
+    public function test_rechaza_postulacion_a_oferta_sin_requisitos_aplicables(): void
+    {
+        $usuario = $this->crearUsuarioPostulante();
+        $this->otorgar($usuario, 'Allow', 'Registrar');
+        $convocatoria = $this->crearConvocatoria();
+        $oferta = $this->crearOferta($convocatoria, 'Sin requisitos');
+
+        $this->actingAs($usuario, 'web')
+            ->postJson('/api/postulaciones', ['id_oferta' => $oferta])
+            ->assertStatus(409);
+        $this->assertDatabaseCount('Postulacion', 0);
+    }
+
+    public function test_postulaciones_rechazadas_siguen_contando_para_el_maximo(): void
+    {
+        $usuario = $this->crearUsuarioPostulante();
+        $this->otorgar($usuario, 'Allow', 'Registrar');
+        $convocatoria = $this->crearConvocatoria(['max_postulaciones' => 1]);
+        $ofertaRechazada = $this->crearOferta($convocatoria, 'Oferta rechazada');
+        $nuevaOferta = $this->crearOferta($convocatoria, 'Oferta nueva');
+        DB::table('Convocatoria_Requisito')->insert([
+            'id_convocatoria' => $convocatoria,
+            'nombre' => 'Requisito general',
+            'tipo_aplicacion' => 'General',
+            'tipo_acreditacion' => 'Documental',
+        ]);
+        DB::table('Postulacion')->insert([
+            'id_postulante' => $usuario->id_persona,
+            'id_oferta' => $ofertaRechazada,
+            'estado_habilitacion' => 'Rechazado',
+        ]);
+
+        $this->actingAs($usuario, 'web')
+            ->postJson('/api/postulaciones', ['id_oferta' => $nuevaOferta])
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Alcanzó el máximo de postulaciones para esta convocatoria.');
+        $this->assertDatabaseCount('Postulacion', 1);
+    }
+
     public function test_asocia_documento_a_requisito_de_cada_postulacion_sin_registrar_revision(): void
     {
         $usuario = $this->crearUsuarioPostulante();
         $this->otorgar($usuario, 'Allow', 'Registrar');
         $convocatoria = $this->crearConvocatoria();
-        $tipoMeritos = $this->crearTipoDocumento('Formulario oficial de méritos');
-        $tipoAlternativo = $this->crearTipoDocumento('Documento complementario');
         $requisito = DB::table('Convocatoria_Requisito')->insertGetId([
-            'id_convocatoria' => $convocatoria,
-            'nombre' => 'Acreditación complementaria',
-            'tipo_aplicacion' => 'General',
-            'tipo_acreditacion' => 'Acreditación alternativa',
+            'id_convocatoria' => $convocatoria, 'nombre' => 'Acreditacion complementaria',
+            'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Documental',
         ], 'id_convocatoria_requisito');
         $ofertaUno = $this->crearOferta($convocatoria, 'Materia uno');
         $ofertaDos = $this->crearOferta($convocatoria, 'Materia dos');
-        $this->subirArchivoMeritos($usuario, $convocatoria, $tipoMeritos);
-        $this->actingAs($usuario, 'web')
-            ->postJson('/api/postulaciones', ['id_oferta' => $ofertaUno])->assertCreated();
+        $this->actingAs($usuario, 'web')->postJson('/api/postulaciones', ['id_oferta' => $ofertaUno])->assertCreated();
         $this->postJson('/api/postulaciones', ['id_oferta' => $ofertaDos])->assertCreated();
-
         $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-            'id_tipo_documento' => $tipoAlternativo,
             'id_convocatoria_requisito' => $requisito,
             'archivo' => UploadedFile::fake()->create('acreditacion.pdf', 20, 'application/pdf'),
         ])->assertCreated();
-
-        $verificaciones = DB::table('Verificacion_Requisito')
-            ->where('id_convocatoria_requisito', $requisito)->pluck('id_verificacion');
+        $verificaciones = DB::table('Verificacion_Requisito')->where('id_convocatoria_requisito', $requisito)->get();
         $this->assertCount(2, $verificaciones);
-        foreach ($verificaciones as $idVerificacion) {
+        $documento = DB::table('Documento_Postulacion')->where('id_convocatoria', $convocatoria)->first();
+        foreach ($verificaciones as $verificacion) {
             $this->assertDatabaseHas('Verificacion_documento', [
-                'id_verificacion' => $idVerificacion,
-                'id_documento' => DB::table('Documento_Postulacion')
-                    ->where('id_convocatoria', $convocatoria)
-                    ->where('id_postulante', $usuario->id_persona)
-                    ->where('id_tipo_documento', $tipoAlternativo)
-                    ->value('id_documento'),
+                'id_verificacion' => $verificacion->id_verificacion, 'id_documento' => $documento->id_documento,
             ]);
             $this->assertDatabaseHas('Verificacion_Requisito', [
-                'id_verificacion' => $idVerificacion,
-                'estado' => null,
-                'fecha_verificacion' => null,
-                'id_usuario_responsable' => null,
+                'id_verificacion' => $verificacion->id_verificacion, 'estado' => null,
+                'fecha_verificacion' => null, 'id_usuario_responsable' => null,
             ]);
         }
     }
@@ -236,47 +264,36 @@ class PostulacionesCu3Test extends TestCase
         $usuario = $this->crearUsuarioPostulante();
         $otro = $this->crearUsuarioPostulante('otro@example.test', $usuario->id_rol);
         $this->otorgar($usuario, 'Allow', 'Registrar');
-        $tipoMeritos = $this->crearTipoDocumento('Formulario oficial de méritos');
         $convocatoria = $this->crearConvocatoria();
-        $this->actingAs($usuario, 'web');
-        $respuesta = $this->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-            'id_tipo_documento' => $tipoMeritos,
-            'archivo' => UploadedFile::fake()->create('meritos.pdf', 20, 'application/pdf'),
-        ])->assertCreated();
-        $idDocumento = $respuesta->json('data.id_documento');
-
+        $requisito = DB::table('Convocatoria_Requisito')->insertGetId([
+            'id_convocatoria' => $convocatoria, 'nombre' => 'Formulario oficial de meritos',
+            'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Documental',
+        ], 'id_convocatoria_requisito');
+        $oferta = $this->crearOferta($convocatoria, 'Oferta propia');
+        $this->actingAs($usuario, 'web')->postJson('/api/postulaciones', ['id_oferta' => $oferta])->assertCreated();
+        $upload = fn (int $call, int $requirement, string $filename) => $this->post('/api/postulaciones/convocatorias/'.$call.'/documentos', [
+            'id_convocatoria_requisito' => $requirement,
+            'archivo' => UploadedFile::fake()->create($filename, 20, 'application/pdf'),
+        ]);
+        $idDocumento = $upload($convocatoria, $requisito, 'meritos.pdf')->assertCreated()->json('data.id_documento');
         $this->get('/api/postulaciones/documentos/'.$idDocumento.'/archivo')->assertOk();
-        $this->assertNotSame($usuario->id_persona, $otro->id_persona);
         Auth::forgetGuards();
-        $this->actingAs($otro, 'web')
-            ->getJson('/api/user')
-            ->assertOk()
-            ->assertJsonPath('data.id', (string) $otro->id_usuario);
-        $this->getJson('/api/postulaciones/documentos/'.$idDocumento.'/archivo')
-            ->assertNotFound();
-
-        $archivoAnterior = DB::table('Documento_Postulacion')->where('id_documento', $idDocumento)->value('archivo');
-        Auth::forgetGuards();
-        $this->actingAs($usuario, 'web')
-            ->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-                'id_tipo_documento' => $tipoMeritos,
-                'archivo' => UploadedFile::fake()->create('meritos-reemplazo.pdf', 20, 'application/pdf'),
-            ])->assertCreated()->assertJsonPath('data.id_documento', $idDocumento);
-        Storage::disk('local')->assertMissing($archivoAnterior);
-        $this->assertSame(1, DB::table('Documento_Postulacion')->where('id_convocatoria', $convocatoria)
-            ->where('id_postulante', $usuario->id_persona)->where('id_tipo_documento', $tipoMeritos)->count());
-
-        $otraConvocatoria = $this->crearConvocatoria();
+        $this->actingAs($otro, 'web')->getJson('/api/postulaciones/documentos/'.$idDocumento.'/archivo')->assertNotFound();
         Auth::forgetGuards();
         $this->actingAs($usuario, 'web');
-        $this->post('/api/postulaciones/convocatorias/'.$otraConvocatoria.'/documentos', [
-            'id_tipo_documento' => $tipoMeritos,
-            'archivo' => UploadedFile::fake()->create('meritos-otra-convocatoria.pdf', 20, 'application/pdf'),
-        ])->assertCreated();
-        $this->assertSame(2, DB::table('Documento_Postulacion')->where('id_postulante', $usuario->id_persona)
-            ->where('id_tipo_documento', $tipoMeritos)->count());
+        $archivoAnterior = DB::table('Documento_Postulacion')->where('id_documento', $idDocumento)->value('archivo');
+        $upload($convocatoria, $requisito, 'meritos-reemplazo.pdf')->assertCreated()->assertJsonPath('data.id_documento', $idDocumento);
+        Storage::disk('local')->assertMissing($archivoAnterior);
+        $otraConvocatoria = $this->crearConvocatoria();
+        $otroRequisito = DB::table('Convocatoria_Requisito')->insertGetId([
+            'id_convocatoria' => $otraConvocatoria, 'nombre' => 'Formulario oficial de meritos',
+            'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Documental',
+        ], 'id_convocatoria_requisito');
+        $otraOferta = $this->crearOferta($otraConvocatoria, 'Otra oferta');
+        $this->postJson('/api/postulaciones', ['id_oferta' => $otraOferta])->assertCreated();
+        $upload($otraConvocatoria, $otroRequisito, 'meritos-otra-convocatoria.pdf')->assertCreated();
+        $this->assertSame(2, DB::table('Documento_Postulacion')->where('id_postulante', $usuario->id_persona)->count());
     }
-
     public function test_cu4_revisa_requisitos_individuales_y_habilita_solo_al_cumplir_todos(): void
     {
         $revisor = $this->crearUsuarioPostulante('revisor@example.test');
@@ -290,7 +307,7 @@ class PostulacionesCu3Test extends TestCase
             'id_convocatoria' => $idConvocatoria,
             'nombre' => 'Certificado requerido',
             'tipo_aplicacion' => 'General',
-            'tipo_acreditacion' => 'Certificado',
+            'tipo_acreditacion' => 'Documental',
         ], 'id_convocatoria_requisito');
         $verificacion = DB::table('Verificacion_Requisito')->insertGetId([
             'id_postulacion' => $postulacion,
@@ -301,6 +318,9 @@ class PostulacionesCu3Test extends TestCase
             ->getJson('/api/postulaciones/gestion')
             ->assertOk()->assertJsonPath('data.0.id_postulacion', $postulacion);
         $this->patchJson("/api/postulaciones/gestion/{$postulacion}/requisitos/{$verificacion}", [
+            'estado' => 'Cumplido',
+        ])->assertStatus(409);
+        $this->patchJson("/api/postulaciones/gestion/{$postulacion}/requisitos/{$verificacion}", [
             'estado' => 'Observado', 'observaciones' => 'Adjunte el certificado legible.',
         ])->assertOk();
         $this->assertDatabaseHas('Verificacion_Requisito', [
@@ -308,6 +328,18 @@ class PostulacionesCu3Test extends TestCase
             'estado' => 'Observado',
             'observaciones' => 'Adjunte el certificado legible.',
             'id_usuario_responsable' => $revisor->id_usuario,
+        ]);
+        $tipoDocumento = $this->crearTipoDocumento('Certificado adjunto');
+        $documento = DB::table('Documento_Postulacion')->insertGetId([
+            'id_postulante' => $postulante->id_persona,
+            'id_convocatoria' => $idConvocatoria,
+            'id_tipo_documento' => $tipoDocumento,
+            'archivo' => 'expedientes/certificado.pdf',
+            'fecha_carga' => now(),
+        ], 'id_documento');
+        DB::table('Verificacion_documento')->insert([
+            'id_verificacion' => $verificacion,
+            'id_documento' => $documento,
         ]);
         $this->patchJson("/api/postulaciones/gestion/{$postulacion}/requisitos/{$verificacion}", [
             'estado' => 'Cumplido',
@@ -324,12 +356,12 @@ class PostulacionesCu3Test extends TestCase
         $postulante = $this->crearUsuarioPostulante('subsanar@example.test');
         $this->otorgar($postulante, 'Allow', 'Registrar');
         $otro = $this->crearUsuarioPostulante('ajeno@example.test', $postulante->id_rol);
-        $postulacion = $this->crearPostulacion((int) $postulante->id_persona, 'Materia subsanación');
+        $postulacion = $this->crearPostulacion((int) $postulante->id_persona, 'Materia subsanaciÃ³n');
         $convocatoria = (int) DB::table('Oferta_auxiliatura')->join('Postulacion', 'Postulacion.id_oferta', '=', 'Oferta_auxiliatura.id_oferta')
             ->where('id_postulacion', $postulacion)->value('id_convocatoria');
         $requisito = DB::table('Convocatoria_Requisito')->insertGetId([
             'id_convocatoria' => $convocatoria, 'nombre' => 'Certificado',
-            'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Certificado',
+            'tipo_aplicacion' => 'General', 'tipo_acreditacion' => 'Documental',
         ], 'id_convocatoria_requisito');
         $verificacion = DB::table('Verificacion_Requisito')->insertGetId([
             'id_postulacion' => $postulacion, 'id_convocatoria_requisito' => $requisito,
@@ -459,15 +491,6 @@ class PostulacionesCu3Test extends TestCase
         return (int) DB::table('Tipo_Documento')->insertGetId(['nombre' => $nombre], 'id_tipo_documento');
     }
 
-    private function subirArchivoMeritos(User $usuario, int $convocatoria, int $tipoMeritos): void
-    {
-        $this->actingAs($usuario, 'web')
-            ->post('/api/postulaciones/convocatorias/'.$convocatoria.'/documentos', [
-                'id_tipo_documento' => $tipoMeritos,
-                'archivo' => UploadedFile::fake()->create('meritos.pdf', 20, 'application/pdf'),
-            ])->assertCreated();
-    }
-
     private function crearEsquema(): void
     {
         Schema::create('Rol', function (Blueprint $tabla): void {
@@ -594,3 +617,4 @@ class PostulacionesCu3Test extends TestCase
         });
     }
 }
+

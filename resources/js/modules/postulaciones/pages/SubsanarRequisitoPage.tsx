@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
@@ -13,9 +13,12 @@ import type { ExpedienteDigital } from '../types';
 const schema = z.object({
   id_tipo_documento: z.string().min(1, 'Seleccione el tipo de documento.'),
   archivo: z
-    .custom<File>(
-      (file) => typeof File !== 'undefined' && file instanceof File,
-      'Seleccione un archivo.',
+    .custom<File | undefined>()
+    .pipe(
+      z.custom<File>(
+        (file) => typeof File !== 'undefined' && file instanceof File,
+        'Seleccione un archivo.',
+      ),
     )
     .refine((file) => file.size <= 10 * 1024 * 1024, 'El archivo supera 10 MB.')
     .refine(
@@ -24,6 +27,7 @@ const schema = z.object({
     ),
 });
 type FormData = z.infer<typeof schema>;
+type FormInput = z.input<typeof schema>;
 
 const SubsanarRequisitoPage = () => {
   const { idPostulacion, idVerificacion } = useParams();
@@ -34,8 +38,9 @@ const SubsanarRequisitoPage = () => {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) });
   useEffect(() => {
     void Promise.all([
       obtenerPermisosMisPostulaciones(),
@@ -94,20 +99,14 @@ const SubsanarRequisitoPage = () => {
         )}
         <form className="mt-5 space-y-4" onSubmit={handleSubmit(submit)}>
           <label className="field-label">
-            Tipo de documento
+            Tipo documental del archivo
             <select className="field-input" {...register('id_tipo_documento')}>
               <option value="">Seleccione</option>
-              {expediente?.tipos_documento
-                .filter(
-                  (tipo) =>
-                    tipo.nombre.trim().toLocaleLowerCase() ===
-                    requisito?.tipo_acreditacion?.trim().toLocaleLowerCase(),
-                )
-                .map((tipo) => (
-                  <option key={tipo.id_tipo_documento} value={tipo.id_tipo_documento}>
-                    {tipo.nombre}
-                  </option>
-                ))}
+              {expediente?.tipos_documento.map((tipo) => (
+                <option key={tipo.id_tipo_documento} value={tipo.id_tipo_documento}>
+                  {tipo.nombre}
+                </option>
+              ))}
             </select>
           </label>
           {errors.id_tipo_documento && (
@@ -115,11 +114,22 @@ const SubsanarRequisitoPage = () => {
           )}
           <label className="field-label">
             Documento corregido
-            <input
-              className="field-input"
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              {...register('archivo')}
+            <Controller
+              control={control}
+              name="archivo"
+              render={({ field }) => (
+                <input
+                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  className="field-input"
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  onChange={(event) =>
+                    field.onChange(event.currentTarget.files?.item(0) ?? undefined)
+                  }
+                  ref={field.ref}
+                  type="file"
+                />
+              )}
             />
           </label>
           {errors.archivo && <p className="feedback-error">{errors.archivo.message}</p>}
