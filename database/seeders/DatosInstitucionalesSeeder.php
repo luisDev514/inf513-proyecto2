@@ -220,6 +220,16 @@ class DatosInstitucionalesSeeder extends Seeder
         }
         $existing = $query->first();
         if ($existing) {
+            if ($values !== []) {
+                $query->update($values);
+                $query = DB::table($table);
+                foreach ($key as $column => $value) {
+                    $query->where($column, $value);
+                }
+
+                return (array) $query->first();
+            }
+
             return (array) $existing;
         }
         DB::table($table)->insert($key + $values);
