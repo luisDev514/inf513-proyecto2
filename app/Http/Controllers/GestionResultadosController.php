@@ -11,6 +11,7 @@ use App\Models\Turno;
 use App\Services\ResultadosCu6Service;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -74,7 +75,8 @@ class GestionResultadosController extends Controller
             'convocatoria' => ['numero' => $record->convocatoria?->numero, 'gestion' => $record->convocatoria?->gestion,
                 'fecha_inicio_evaluacion' => $record->convocatoria?->fecha_inicio_evaluacion,
                 'fecha_publicacion_resultados' => $record->convocatoria?->fecha_publicacion_resultados,
-                'fecha_finalizacion' => $record->convocatoria?->fecha_finalizacion],
+                'fecha_finalizacion' => $record->convocatoria?->fecha_finalizacion,
+                'estado' => $record->convocatoria?->estado],
             'tipo' => $record->ofertaCatedra ? 'Cátedra' : 'Sala de Cómputo',
             'oferta' => $record->ofertaCatedra?->materia?->nombre ?? $record->ofertaSalaComputo?->tipoLaboratorio?->nombre,
             'plazas' => (int) $record->cantidad_plazas,
@@ -195,12 +197,18 @@ class GestionResultadosController extends Controller
         DB::transaction(function () use ($convocatoria): void {
             $call = Convocatoria::query()->lockForUpdate()->findOrFail($convocatoria);
             abort_unless($call->fecha_publicacion_resultados, 409, 'Debe publicar los resultados antes de finalizar el proceso.');
-            abort_if(mb_strtolower((string) $call->estado) === 'finalizada', 409, 'El proceso ya fue finalizado.');
+            if (mb_strtolower((string) $call->estado) === 'finalizada') {
+                return;
+            }
             $offerIds = OfertaAuxiliatura::query()->where('id_convocatoria', $convocatoria)->pluck('id_oferta');
             $incompletos = Postulacion::query()->whereIn('id_oferta', $offerIds)->where('estado_habilitacion', 'Habilitado')
                 ->where(fn (Builder $q) => $q->whereNull('puntaje_meritos')->orWhereNull('puntaje_examen')->orWhereNull('puntaje_final'))->exists();
             abort_if($incompletos, 409, 'No se puede finalizar con resultados incompletos.');
-            $call->forceFill(['fecha_finalizacion' => now()])->save();
+            $fechaFinalizacion = $call->fecha_finalizacion;
+            if (! $fechaFinalizacion || Carbon::parse($fechaFinalizacion)->isFuture()) {
+                $fechaFinalizacion = now();
+            }
+            $call->forceFill(['estado' => 'Finalizada', 'fecha_finalizacion' => $fechaFinalizacion])->save();
         });
 
         return response()->json(['data' => Convocatoria::query()->findOrFail($convocatoria)->only(['id_convocatoria', 'fecha_finalizacion'])]);

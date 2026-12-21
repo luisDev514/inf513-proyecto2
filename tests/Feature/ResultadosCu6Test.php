@@ -83,6 +83,28 @@ class ResultadosCu6Test extends TestCase
         $this->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertOk();
     }
 
+    public function test_finalizacion_actualiza_estado_y_conserva_fecha_existente(): void
+    {
+        [$call, $offer] = $this->catedra(1);
+        $this->postulacion($offer, 'Habilitado', 25, 70);
+        $this->actingAs($this->admin, 'web')->postJson("/api/resultados/ofertas/{$offer}/calcular")->assertOk();
+        $this->postJson("/api/resultados/convocatorias/{$call}/publicar")->assertOk();
+        $fechaFinalizacion = now()->subHour()->startOfSecond();
+        DB::table('Convocatoria')->where('id_convocatoria', $call)->update([
+            'estado' => 'En evaluación',
+            'fecha_finalizacion' => $fechaFinalizacion,
+        ]);
+
+        $this->postJson("/api/resultados/convocatorias/{$call}/finalizar")->assertOk();
+
+        $this->assertDatabaseHas('Convocatoria', [
+            'id_convocatoria' => $call,
+            'estado' => 'Finalizada',
+            'fecha_finalizacion' => $fechaFinalizacion,
+        ]);
+        $this->getJson("/api/resultados/ofertas/{$offer}")->assertOk()->assertJsonPath('data.convocatoria.estado', 'Finalizada');
+    }
+
     public function test_requiere_privilegio_para_calcular(): void
     {
         [, $offer] = $this->catedra(1);

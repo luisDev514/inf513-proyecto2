@@ -180,8 +180,7 @@ const DetalleResultadosPage = () => {
             )}
           {permissions?.designar &&
             detail?.convocatoria.fecha_publicacion_resultados &&
-            (!detail.convocatoria.fecha_finalizacion ||
-              Date.parse(detail.convocatoria.fecha_finalizacion) > Date.now()) && (
+            detail.convocatoria.estado?.toLocaleLowerCase() !== 'finalizada' && (
               <button
                 className="secondary-button"
                 onClick={() => void run(() => finalizarProceso(detail.id_convocatoria))}
@@ -224,7 +223,8 @@ const DetalleResultadosPage = () => {
                       ? 'Sin evaluaciones'
                       : row.evaluaciones.map((evaluacion, index) => (
                           <div key={`${row.id_postulacion}-${index}`}>
-                            {evaluacion.area ?? 'Cátedra'}: {evaluacion.calificacion ?? 'Pendiente'} / 100
+                            {evaluacion.area ?? 'Cátedra'}: {evaluacion.calificacion ?? 'Pendiente'}{' '}
+                            / 100
                           </div>
                         ))}
                   </td>
@@ -235,8 +235,7 @@ const DetalleResultadosPage = () => {
                       'Designada'
                     ) : permissions?.designar &&
                       detail?.convocatoria.fecha_publicacion_resultados &&
-                      (!detail.convocatoria.fecha_finalizacion ||
-                        Date.parse(detail.convocatoria.fecha_finalizacion) > Date.now()) ? (
+                      detail.convocatoria.estado?.toLocaleLowerCase() !== 'finalizada' ? (
                       <Link
                         className="text-link"
                         to={`/resultados/designar?idPostulacion=${row.id_postulacion}&idOferta=${detail.id_oferta}`}

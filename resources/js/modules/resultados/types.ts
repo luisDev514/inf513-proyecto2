@@ -37,6 +37,7 @@ export interface DetalleOfertaResultado {
   convocatoria: {
     numero: number | null;
     gestion: number | null;
+    estado: string | null;
     fecha_inicio_evaluacion: string | null;
     fecha_publicacion_resultados: string | null;
     fecha_finalizacion: string | null;
