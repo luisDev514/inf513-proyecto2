@@ -75,6 +75,7 @@ class RegistrarActividadMiddleware
             'usuarios', 'user', 'register', 'forgot-password', 'reset-password' => 'Usuario',
             'convocatorias' => 'Convocatoria',
             'carreras' => 'Carrera',
+            'turnos' => 'Turno',
             'catalogos' => 'Catalogo',
             'postulaciones' => 'Postulacion',
             'evaluaciones' => 'Evaluacion',

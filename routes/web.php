@@ -4,7 +4,7 @@ use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:5,1');
+Route::post('/login', [SessionController::class, 'store']);
 Route::post('/logout', [SessionController::class, 'destroy']);
 
 Route::get('/{path?}', function () {
